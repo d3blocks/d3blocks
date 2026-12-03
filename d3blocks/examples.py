@@ -1,3 +1,19 @@
+from d3blocks import D3Blocks
+d3 = D3Blocks()
+df = d3.import_example('titanic')
+
+from pca import pca
+from df2onehot import df2onehot
+
+out = df2onehot(df)
+model = pca(normalize=False, method='pca')
+model.fit_transform(out['onehot'])
+model.plot()
+model.scatter(s=df['Fare'].values, c=df['Survived'].values)
+
+d3.scatter(model.results['PC']['PC1'], model.results['PC']['PC2'], df=df)
+
+# %%
 # Edge list with shapes and edge labels
 import pandas as pd
 from d3blocks import D3Blocks

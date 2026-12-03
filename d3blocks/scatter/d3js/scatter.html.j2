@@ -805,8 +805,19 @@ var lastTooltipKey = null;
 function showPointTooltip(d, event, opts) {
   if (!d) return;
   opts = opts || {};
-  var raw = d[6] != null ? d[6] : '';
-  var key = String(raw);
+  // When a Layout → Label is selected, the hover tooltip shows that label
+  // value (so hover matches the on-plot labels). Fall back to the original
+  // tooltip field (d[6]) when no label mode is active or the property is empty.
+  var raw = '';
+  if (typeof currentLabelKey !== 'undefined' && currentLabelKey && typeof labelTextFor === 'function') {
+    raw = labelTextFor(d);
+  }
+  if (raw === '' || raw == null) {
+    raw = d[6] != null ? d[6] : '';
+  }
+  // Include the active label key in the cache key so switching Label mode
+  // forces a rebuild even if the string content happens to match.
+  var key = (typeof currentLabelKey !== 'undefined' && currentLabelKey ? currentLabelKey + '|' : '') + String(raw);
   var html = formatTooltipHtml(raw);
   var hasMedia = html.indexOf('tooltip-img') >= 0 || html.indexOf('tooltip-audio') >= 0;
   var hasRich = hasMedia || /<(br|div|p|img|ul|ol|li|table|span|b|i|strong|em)\b/i.test(html);
@@ -2102,6 +2113,16 @@ function updatePointLabels() {
 function applyLabelMode(key) {
   currentLabelKey = key || null;
   updatePointLabels();
+  // Refresh any currently shown hover/pinned tooltip so it switches to the
+  // newly selected label without requiring the user to re-hover. Position is
+  // left alone by temporarily treating hover as pinned for the position branch.
+  var tipIdx = pinnedTooltipIndex >= 0 ? pinnedTooltipIndex : hoveredPointIndex;
+  if (tipIdx >= 0 && jsonData[tipIdx] && lastTooltipKey != null) {
+    var wasPinned = pinnedTooltipIndex;
+    if (wasPinned < 0) pinnedTooltipIndex = tipIdx;
+    showPointTooltip(jsonData[tipIdx], { clientX: 0, clientY: 0 }, { force: true });
+    if (wasPinned < 0) pinnedTooltipIndex = wasPinned;
+  }
 }
 
 // Wire up layout controls
