@@ -102,7 +102,27 @@ Forked      : https://d3js.org/d3-hierarchy/tree
       <label for="edgeWidthSlider">Edge width multiplier <span class="val" id="edgeWidthVal">1.0x</span></label>
       <input type="range" id="edgeWidthSlider" min="0" max="10" step="0.1" value="1">
     </div>
-    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size, horizontal spacing and edge width multiplier (0 = all edges equal).</div>
+    <div class="physics-control">
+      <label for="nodeSizeSlider">Node size multiplier <span class="val" id="nodeSizeVal">1.0x</span></label>
+      <input type="range" id="nodeSizeSlider" min="0.3" max="4" step="0.1" value="1">
+    </div>
+    <div class="physics-control">
+      <label for="linkOpacitySlider">Link opacity <span class="val" id="linkOpacityVal">100%</span></label>
+      <input type="range" id="linkOpacitySlider" min="0.05" max="1" step="0.05" value="1">
+    </div>
+    <div class="physics-control">
+      <label for="paletteSelect">Color palette</label>
+      <select id="paletteSelect" class="search-input" style="padding:6px 8px">
+        <option value="original">Original colors</option>
+        <option value="viridis">Depth: Viridis</option>
+        <option value="warm">Depth: Warm</option>
+        <option value="cool">Depth: Cool</option>
+        <option value="sunset">Depth: Sunset</option>
+        <option value="branch">By branch</option>
+      </select>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px"><input type="checkbox" id="hoverPathChk" checked> Highlight path on hover</label>
+    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size, horizontal spacing, node size, edge width (0 = all edges equal), link opacity and colors.</div>
   </div>
 </div>
 {% endif %}
@@ -123,6 +143,10 @@ Forked      : https://d3js.org/d3-hierarchy/tree
                     	"linkLength": {{ link_length }},
                         "fontSize": {{ fontsize }},
                         "edgeWidthScale": 1,
+                        "nodeScale": 1,
+                        "linkOpacity": 1,
+                        "palette": "original",
+                        "hoverPath": true,
                         "tooltip": true,
                         "collapsed": false,
                         "zoomable": true,
@@ -324,6 +348,40 @@ Forked      : https://d3js.org/d3-hierarchy/tree
         inst.options.edgeWidthScale = v;
         if (inst.update && inst.root) inst.update(inst.root);
       }
+    });
+  }
+
+  function bindOpt(id, valId, opt, fmt) {
+    var el = document.getElementById(id), out = document.getElementById(valId);
+    if (!el) return;
+    el.addEventListener('input', function() {
+      var v = +el.value;
+      if (out) out.textContent = fmt(v);
+      var inst = getTreeInstance();
+      if (inst && inst.options) {
+        inst.options[opt] = v;
+        if (inst.update && inst.root) inst.update(inst.root);
+      }
+    });
+  }
+  bindOpt('nodeSizeSlider', 'nodeSizeVal', 'nodeScale', function(v) { return v.toFixed(1) + 'x'; });
+  bindOpt('linkOpacitySlider', 'linkOpacityVal', 'linkOpacity', function(v) { return Math.round(v * 100) + '%'; });
+
+  var paletteSel = document.getElementById('paletteSelect');
+  if (paletteSel) {
+    paletteSel.addEventListener('change', function() {
+      var inst = getTreeInstance();
+      if (inst && inst.options) {
+        inst.options.palette = paletteSel.value;
+        if (inst.update && inst.root) inst.update(inst.root);
+      }
+    });
+  }
+  var hoverChk = document.getElementById('hoverPathChk');
+  if (hoverChk) {
+    hoverChk.addEventListener('change', function() {
+      var inst = getTreeInstance();
+      if (inst && inst.options) inst.options.hoverPath = hoverChk.checked;
     });
   }
 

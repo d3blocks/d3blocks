@@ -265,3 +265,8 @@ body.light .collapsibleTree .link { stroke: #999; }
   font-weight: bold;
   fill: #ff9900 !important;
 }
+
+/* Hover path highlight: everything off the hovered node's root path fades */
+.collapsibleTree g.node,
+.collapsibleTree path.link { transition: opacity 0.2s; }
+.collapsibleTree .dimmed { opacity: 0.12; }

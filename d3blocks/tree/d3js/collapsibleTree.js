@@ -83,6 +83,72 @@
       return Math.max(0.5, base + (w - base) * m);
     }
 
+    // ---- Styling helpers driven by the Physics panel -------------------
+    var PALETTES = {
+      viridis: ['#440154', '#3b528b', '#21918c', '#5ec962', '#fde725'],
+      warm:    ['#7f0000', '#d7301f', '#fc8d59', '#fdcc8a', '#fff7bc'],
+      cool:    ['#08306b', '#2171b5', '#41b6c4', '#a1dab4', '#ffffcc'],
+      sunset:  ['#2d1e5f', '#8e2c8a', '#d3436e', '#f98e52', '#fed976'],
+      branch:  ['#1ABC9C', '#E74C3C', '#3498DB', '#F39C12', '#9B59B6',
+                '#2ECC71', '#E67E22', '#1F77B4', '#D33F6A', '#7F8C8D']
+    };
+
+    function depthScale() {
+      var maxDepth = 1;
+      root.each(function(d) { if (d.depth > maxDepth) maxDepth = d.depth; });
+      var cols = PALETTES[options.palette] || PALETTES.viridis;
+      var step = maxDepth / (cols.length - 1);
+      return d3.scaleLinear()
+        .domain(cols.map(function(c, i) { return i * step; }))
+        .range(cols).clamp(true);
+    }
+
+    // Returns a colour for a node, or null to keep the original colour.
+    function paletteColor(d) {
+      var p = options.palette;
+      if (!p || p === 'original') return null;
+      if (p === 'branch') {
+        var a = d;
+        while (a.parent && a.parent.parent) a = a.parent;   // top-level branch
+        var idx = a.parent ? a.parent.children
+          ? a.parent.children.indexOf(a)
+          : (a.parent._children || []).indexOf(a) : 0;
+        return PALETTES.branch[Math.max(idx, 0) % PALETTES.branch.length];
+      }
+      return depthScale()(d.depth);
+    }
+
+    function nodeFill(d) {
+      return paletteColor(d) || d.data.node_color || (d._children ? options.fill : '#fff');
+    }
+
+    function nodeRadius(d) {
+      var m = (options.nodeScale == null) ? 1 : +options.nodeScale;
+      return (d.data.node_size || 10) * m;
+    }
+
+    function labelX(d) {
+      var padding = nodeRadius(d) + 3;
+      return d.children || d._children ? -1 * padding : padding;
+    }
+
+    function linkStroke(d) { return paletteColor(d); }   // null = CSS default
+
+    function linkOpacity() {
+      return (options.linkOpacity == null) ? 1 : +options.linkOpacity;
+    }
+
+    // Highlight the path from a node up to the root, dim everything else.
+    function highlightPath(d) {
+      var ids = {};
+      d.ancestors().forEach(function(a) { ids[a.id] = true; });
+      svg.selectAll('g.node').classed('dimmed', function(n) { return !ids[n.id]; });
+      svg.selectAll('path.link').classed('dimmed', function(n) { return !ids[n.id]; });
+    }
+    function clearHighlight() {
+      svg.selectAll('.dimmed').classed('dimmed', false);
+    }
+
     function update(source) {
 
       // Assigns the x and y position for the nodes
@@ -109,12 +175,16 @@
       })
       .on('click', click);
 
-      // Add tooltips, if specified in options
-      if (options.tooltip) {
-        nodeEnter = nodeEnter
-        .on('mouseover', mouseover)
-        .on('mouseout', mouseout);
-      }
+      // Tooltips and hover path highlight share one pair of handlers
+      nodeEnter = nodeEnter
+      .on('mouseover', function(d) {
+        if (options.tooltip) mouseover(d);
+        if (options.hoverPath) highlightPath(d);
+      })
+      .on('mouseout', function(d) {
+        if (options.tooltip) mouseout(d);
+        clearHighlight();
+      });
 
       // Enable zooming, if specified
       if (options.zoomable) d3.select(el).select('svg').call(zoom)
@@ -123,7 +193,7 @@
       nodeEnter.append('circle')
       .attr('class', 'node')
       .attr('r', 1e-6)
-      .style('fill', function(d) { return d.data.node_color || (d._children ? options.fill : '#fff'); })
+      .style('fill', nodeFill)
       .style('stroke-width', function(d) { return d.data.edge_size || (d._children ? 3 : 1) ;} )
       .style('stroke', function(d) { return d.data.edge_color ;} )
       .style('opacity', function(d) { return d.data.node_opacity ;} )
@@ -132,11 +202,7 @@
       // Add labels for the nodes
       nodeEnter.append('text')
       .attr('dy', '.35em')
-      .attr('x', function(d) {
-        // Scale padding for label to the size of node
-        var padding = (d.data.node_size || 10) + 3
-        return d.children || d._children ? -1 * padding : padding;
-      })
+      .attr('x', labelX)
       .attr('text-anchor', function(d) {
         return d.children || d._children ? 'end' : 'start';
       })
@@ -155,8 +221,8 @@
 
       // Update the node attributes and style
       nodeUpdate.select('circle.node')
-      .attr('r', function(d) { return d.data.node_size || 10; }) // default radius is 10
-      .style('fill', function(d) {return d.data.node_color || (d._children ? options.fill : '#fff'); })
+      .attr('r', nodeRadius) // default radius is 10, times the size multiplier
+      .style('fill', nodeFill)
       .style('stroke-width', function(d) { return d.data.edge_size || (d._children ? 3 : 1) ;} )
       .style('stroke', function(d) { return d.data.edge_color ;} )
       .style('opacity', function(d) { return d.data.node_opacity ;} )
@@ -165,6 +231,7 @@
       // Re-apply font size so the slider (and any option change) takes effect
       // on existing labels, not only on newly entered nodes.
       nodeUpdate.select('text')
+      .attr('x', labelX)
       .style('font-size', options.fontSize + 'px');
 
 
@@ -206,7 +273,9 @@
       linkUpdate.transition()
       .duration(duration)
       .attr('d', function(d){ return diagonal(d, d.parent) })
-      .style('stroke-width', edgeWidth);
+      .style('stroke-width', edgeWidth)
+      .style('stroke', linkStroke)
+      .style('stroke-opacity', linkOpacity());
 
       // Remove any exiting links
       var linkExit = link.exit().transition()
