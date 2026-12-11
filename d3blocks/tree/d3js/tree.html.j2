@@ -99,6 +99,10 @@ Forked      : https://d3js.org/d3-hierarchy/tree
         <option value="radial">Radial</option>
       </select>
     </div>
+    <div class="physics-control" id="labelAngleCtl" style="display:none">
+      <label for="labelAngleSlider">Label angle <span class="val" id="labelAngleVal">45&deg;</span></label>
+      <input type="range" id="labelAngleSlider" min="0" max="90" step="5" value="45">
+    </div>
     <div class="physics-control">
       <label for="levelSlider">Visible levels <span class="val" id="levelVal">all</span></label>
       <input type="range" id="levelSlider" min="0" max="1" step="1" value="1">
@@ -166,6 +170,7 @@ Forked      : https://d3js.org/d3-hierarchy/tree
                         "palette": "original",
                         "hoverPath": true,
                         "layout": "horizontal",
+                        "labelAngle": 45,
                         "duration": 750,
                         "edgeColorByWeight": false,
                         "tooltip": true,
@@ -454,6 +459,21 @@ Forked      : https://d3js.org/d3-hierarchy/tree
   if (layoutSel) layoutSel.addEventListener('change', function() {
     var inst = getTreeInstance();
     if (inst && inst.setLayout) inst.setLayout(layoutSel.value);
+    var ctl = document.getElementById('labelAngleCtl');
+    if (ctl) ctl.style.display = (layoutSel.value === 'vertical') ? '' : 'none';
+  });
+  // Label angle (vertical layout): the tree re-spaces itself, so re-fit it
+  var angleSlider = document.getElementById('labelAngleSlider');
+  var angleVal = document.getElementById('labelAngleVal');
+  if (angleSlider) angleSlider.addEventListener('input', function() {
+    var v = +angleSlider.value;
+    if (angleVal) angleVal.innerHTML = v + '&deg;';
+    var inst = getTreeInstance();
+    if (inst && inst.options) {
+      inst.options.labelAngle = v;
+      if (inst.update && inst.root) inst.update(inst.root);
+      if (inst.centerTree) inst.centerTree(true);
+    }
   });
   bindOpt('durationSlider', 'durationVal', 'duration', function(v) { return v + ' ms'; });
   var edgeColorChk = document.getElementById('edgeWeightColorChk');

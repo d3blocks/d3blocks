@@ -196,27 +196,54 @@
       return WEIGHT_SCALE(t);
     }
 
-    // Label placement for the active layout.
+    // Label placement for the active layout. 'tf' is the SVG transform.
+    function labelAngle() {
+      return options.labelAngle == null ? 45 : +options.labelAngle;
+    }
     function labelPlace(d) {
       var L = options.layout || 'horizontal';
       var kids = !!(d.children || d._children);
       var r = nodeRadius(d), fs = +options.fontSize || 10;
       if (L === 'vertical') {
-        return { x: 0, y: (kids ? -1 : 1) * (r + fs * 0.8 + 2), anchor: 'middle', rot: null };
+        var ang = labelAngle();
+        var off = (kids ? -1 : 1) * (r + 4);
+        if (ang < 5) {   // flat labels, centered above / below the node
+          return { x: 0, y: (kids ? -1 : 1) * (r + fs * 0.8 + 2), anchor: 'middle', tf: null };
+        }
+        // Angled labels: leaves read downward, parents read upward.
+        return { x: 0, y: 0, anchor: 'start',
+                 tf: 'translate(0,' + off + ') rotate(' + (kids ? -ang : ang) + ')' };
       }
       if (L === 'radial') {
         var a = angleOf(d.x), deg = a * 180 / Math.PI - 90, pad = r + 3;
-        if (Math.sin(a) < 0) return { x: -pad, y: 0, anchor: 'end', rot: deg + 180 };
-        return { x: pad, y: 0, anchor: 'start', rot: deg };
+        if (Math.sin(a) < 0) return { x: -pad, y: 0, anchor: 'end', tf: 'rotate(' + (deg + 180) + ')' };
+        return { x: pad, y: 0, anchor: 'start', tf: 'rotate(' + deg + ')' };
       }
-      return { x: labelX(d), y: 0, anchor: kids ? 'end' : 'start', rot: null };
+      return { x: labelX(d), y: 0, anchor: kids ? 'end' : 'start', tf: null };
     }
     function placeLabel(d) {
       var p = labelPlace(d);
       d3.select(this)
         .attr('x', p.x).attr('y', p.y)
         .attr('text-anchor', p.anchor)
-        .attr('transform', p.rot == null ? null : 'rotate(' + p.rot + ')');
+        .attr('transform', p.tf);
+    }
+
+    // Vertical layout: widen the sibling axis so neighbouring labels never
+    // collide, whatever the number of visible leaves or the label angle.
+    function verticalSpan() {
+      var fs = +options.fontSize || 10, ang = labelAngle(), foot;
+      var leaves = root.leaves();
+      if (ang < 20) {   // nearly flat labels: footprint is the text width
+        var maxLen = 0;
+        leaves.forEach(function(l) { maxLen = Math.max(maxLen, String(l.data.name || '').length); });
+        foot = maxLen * fs * 0.6 + 10;
+      } else {          // angled labels: footprint is the line height / sin(angle)
+        foot = fs * 1.5 / Math.sin(ang * Math.PI / 180);
+      }
+      var units = 1;
+      for (var k = 1; k < leaves.length; k++) units += separationFun(leaves[k - 1], leaves[k]);
+      return Math.max(dims.w, units * foot);
     }
 
     function makeTreemap() {
@@ -235,6 +262,10 @@
     function update(source) {
 
       // Assigns the x and y position for the nodes
+      if (options.layout === 'vertical') {
+        layoutSpan = verticalSpan();
+        treemap.size([layoutSpan, dims.w]);
+      }
       var treeData = treemap(root);
 
       // Compute the new tree layout.
