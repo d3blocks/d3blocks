@@ -10,7 +10,7 @@ from d3blocks.utils import (
 
 __author__ = 'Erdogan Taskesen'
 __email__ = 'erdogant@gmail.com'
-__version__ = '2.3.5'
+__version__ = '2.4.0'
 
 # Setup root logger
 import logging
