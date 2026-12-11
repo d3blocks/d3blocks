@@ -9,6 +9,9 @@
     duration = 750,
     root = {},
     options = {},
+    dims = {w: 0, h: 0},   // margin-corrected viewport
+    layoutSpan = 1,        // extent of the sibling axis of the tree layout
+    edgeStats = {mean: 1.5, min: 1, max: 1},
     treemap;
 
     // Optionally enable zooming, and limit to 1/5x or 5x of the original viewport
@@ -31,40 +34,57 @@
     .attr('class', 'tooltip')
     .style('opacity', 0);
 
-    // Translate so the visible tree bbox is centered in the svg viewport.
-    // Horizontal tree: d.y = depth (x-axis), d.x = sibling rank (y-axis).
-    function centerTree() {
+    // Map tree-layout coordinates (x = sibling axis, y = depth) to screen
+    // coordinates for the active layout: horizontal, vertical or radial.
+    function angleOf(x) {
+      return (x / Math.max(layoutSpan, 1)) * (2 * Math.PI - 0.35);  // 0 = up, clockwise
+    }
+    function toXY(x, y) {
+      var L = options.layout || 'horizontal';
+      if (L === 'vertical') return [x, y];
+      if (L === 'radial') {
+        var a = angleOf(x);
+        return [y * Math.sin(a), -y * Math.cos(a)];
+      }
+      return [y, x];
+    }
+
+    // Translate (and optionally scale) so the visible tree bbox is centered
+    // in the svg viewport. fit = true also zooms out to make it all visible.
+    function centerTree(fit) {
       if (!root || typeof root.descendants !== 'function') return;
       var nodes = root.descendants();
       if (!nodes.length) return;
+      var L = options.layout || 'horizontal';
 
       var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       nodes.forEach(function(d) {
-        if (d.x < minX) minX = d.x;
-        if (d.x > maxX) maxX = d.x;
-        if (d.y < minY) minY = d.y;
-        if (d.y > maxY) maxY = d.y;
+        var p = toXY(d.x, d.y);
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
       });
 
-      // Padding for node radius + labels
-      var pad = 40;
-      minX -= pad;
-      maxX += pad;
-      minY -= pad;
-      maxY += pad + 80;
+      // Padding for node radius + labels (labels sit right of / below nodes)
+      var pad = (L === 'radial') ? 90 : 40;
+      minX -= pad; maxX += pad; minY -= pad; maxY += pad;
+      if (L === 'horizontal') maxX += 80;
+      if (L === 'vertical') maxY += 30;
 
-      var treeW = Math.max(maxY - minY, 1);
-      var treeH = Math.max(maxX - minX, 1);
+      var treeW = Math.max(maxX - minX, 1);
+      var treeH = Math.max(maxY - minY, 1);
       var svgEl = d3.select(el).select('svg');
       var w = +svgEl.attr('width') || width;
       var h = +svgEl.attr('height') || height;
-      var tx = (w - treeW) / 2 - minY;
-      var ty = (h - treeH) / 2 - minX;
+      var k = fit === true ? Math.min(w / treeW, h / treeH, 1.5) : 1;
+      var tx = w / 2 - k * (minX + maxX) / 2;
+      var ty = h / 2 - k * (minY + maxY) / 2;
 
       if (options.zoomable) {
-        svgEl.call(zoom.transform, d3.zoomIdentity.translate(tx, ty));
+        svgEl.call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
       } else {
-        svg.attr('transform', 'translate(' + tx + ',' + ty + ')');
+        svg.attr('transform', 'translate(' + tx + ',' + ty + ') scale(' + k + ')');
       }
     }
 
@@ -74,13 +94,7 @@
     function edgeWidth(d) {
       var w = (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
       var m = (options.edgeWidthScale == null) ? 1 : +options.edgeWidthScale;
-      var all = root.descendants().slice(1), sum = 0, n = 0;
-      all.forEach(function(k) {
-        sum += (k.data && k.data.edge_size != null) ? k.data.edge_size : 1.5;
-        n++;
-      });
-      var base = n ? sum / n : 1.5;
-      return Math.max(0.5, base + (w - base) * m);
+      return Math.max(0.5, edgeStats.mean + (w - edgeStats.mean) * m);
     }
 
     // ---- Styling helpers driven by the Physics panel -------------------
@@ -132,7 +146,9 @@
       return d.children || d._children ? -1 * padding : padding;
     }
 
-    function linkStroke(d) { return paletteColor(d); }   // null = CSS default
+    function linkStroke(d) {   // null = CSS default
+      return options.edgeColorByWeight ? weightColor(d) : paletteColor(d);
+    }
 
     function linkOpacity() {
       return (options.linkOpacity == null) ? 1 : +options.linkOpacity;
@@ -149,6 +165,73 @@
       svg.selectAll('.dimmed').classed('dimmed', false);
     }
 
+    function dur() { return options.duration == null ? duration : +options.duration; }
+
+    // Every node of the hierarchy, including collapsed ones.
+    function allNodes() {
+      var out = [];
+      (function walk(n) {
+        out.push(n);
+        (n.children || n._children || []).forEach(walk);
+      })(root);
+      return out;
+    }
+    function computeEdgeStats() {
+      var vals = allNodes().slice(1).map(function(k) {
+        return (k.data && k.data.edge_size != null) ? k.data.edge_size : 1.5;
+      });
+      if (!vals.length) return;
+      edgeStats = {
+        mean: vals.reduce(function(a, b) { return a + b; }, 0) / vals.length,
+        min: Math.min.apply(null, vals),
+        max: Math.max.apply(null, vals)
+      };
+    }
+
+    var WEIGHT_SCALE = d3.scaleLinear()
+      .domain([0, 0.5, 1]).range(['#4575b4', '#fee08b', '#d73027']).clamp(true);
+    function weightColor(d) {
+      var w = (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
+      var t = edgeStats.max > edgeStats.min ? (w - edgeStats.min) / (edgeStats.max - edgeStats.min) : 0.5;
+      return WEIGHT_SCALE(t);
+    }
+
+    // Label placement for the active layout.
+    function labelPlace(d) {
+      var L = options.layout || 'horizontal';
+      var kids = !!(d.children || d._children);
+      var r = nodeRadius(d), fs = +options.fontSize || 10;
+      if (L === 'vertical') {
+        return { x: 0, y: (kids ? -1 : 1) * (r + fs * 0.8 + 2), anchor: 'middle', rot: null };
+      }
+      if (L === 'radial') {
+        var a = angleOf(d.x), deg = a * 180 / Math.PI - 90, pad = r + 3;
+        if (Math.sin(a) < 0) return { x: -pad, y: 0, anchor: 'end', rot: deg + 180 };
+        return { x: pad, y: 0, anchor: 'start', rot: deg };
+      }
+      return { x: labelX(d), y: 0, anchor: kids ? 'end' : 'start', rot: null };
+    }
+    function placeLabel(d) {
+      var p = labelPlace(d);
+      d3.select(this)
+        .attr('x', p.x).attr('y', p.y)
+        .attr('text-anchor', p.anchor)
+        .attr('transform', p.rot == null ? null : 'rotate(' + p.rot + ')');
+    }
+
+    function makeTreemap() {
+      var sib = (options.layout === 'vertical') ? dims.w : dims.h;
+      layoutSpan = sib;
+      treemap = d3.tree().size([sib, dims.w]).separation(separationFun);
+    }
+
+    function setLayout(name) {
+      options.layout = name;
+      makeTreemap();
+      update(root);
+      centerTree(true);
+    }
+
     function update(source) {
 
       // Assigns the x and y position for the nodes
@@ -160,6 +243,7 @@
 
       // Normalize for fixed-depth.
       nodes.forEach(function(d) {d.y = d.depth * options.linkLength});
+      computeEdgeStats();
 
       // ****************** Nodes section ***************************
 
@@ -171,7 +255,7 @@
       var nodeEnter = node.enter().append('g')
       .attr('class', 'node')
       .attr('transform', function(d) {
-        return 'translate(' + source.y0 + ',' + source.x0 + ')';
+        return 'translate(' + toXY(source.x0, source.y0) + ')';
       })
       .on('click', click);
 
@@ -202,10 +286,6 @@
       // Add labels for the nodes
       nodeEnter.append('text')
       .attr('dy', '.35em')
-      .attr('x', labelX)
-      .attr('text-anchor', function(d) {
-        return d.children || d._children ? 'end' : 'start';
-      })
       .style('font-size', options.fontSize + 'px')
       .text(function(d) { return d.data.name; });
 
@@ -214,9 +294,9 @@
 
       // Transition to the proper position for the node
       nodeUpdate.transition()
-      .duration(duration)
+      .duration(dur())
       .attr('transform', function(d) {
-        return 'translate(' + d.y + ',' + d.x + ')';
+        return 'translate(' + toXY(d.x, d.y) + ')';
       });
 
       // Update the node attributes and style
@@ -231,15 +311,15 @@
       // Re-apply font size so the slider (and any option change) takes effect
       // on existing labels, not only on newly entered nodes.
       nodeUpdate.select('text')
-      .attr('x', labelX)
+      .each(placeLabel)
       .style('font-size', options.fontSize + 'px');
 
 
       // Remove any exiting nodes
       var nodeExit = node.exit().transition()
-      .duration(duration)
+      .duration(dur())
       .attr('transform', function(d) {
-        return 'translate(' + source.y + ',' + source.x + ')';
+        return 'translate(' + toXY(source.x, source.y) + ')';
       })
       .remove();
 
@@ -271,7 +351,7 @@
 
       // Transition back to the parent element position
       linkUpdate.transition()
-      .duration(duration)
+      .duration(dur())
       .attr('d', function(d){ return diagonal(d, d.parent) })
       .style('stroke-width', edgeWidth)
       .style('stroke', linkStroke)
@@ -279,7 +359,7 @@
 
       // Remove any exiting links
       var linkExit = link.exit().transition()
-      .duration(duration)
+      .duration(dur())
       .attr('d', function(d) {
         var o = {x: source.x, y: source.y}
         return diagonal(o, o)
@@ -294,13 +374,13 @@
 
       // Creates a curved (diagonal) path from parent to the child nodes
       function diagonal(s, d) {
-
-        path = 'M ' + s.y + ' ' + s.x + ' C ' +
-        (s.y + d.y) / 2 + ' ' + s.x + ', ' +
-        (s.y + d.y) / 2 + ' ' + d.x + ', ' +
-        d.y + ' ' + d.x;
-
-        return path
+        var my = (s.y + d.y) / 2,
+        p0 = toXY(s.x, s.y), p1 = toXY(s.x, my),
+        p2 = toXY(d.x, my),  p3 = toXY(d.x, d.y);
+        return 'M ' + p0[0] + ' ' + p0[1] + ' C ' +
+        p1[0] + ' ' + p1[1] + ', ' +
+        p2[0] + ' ' + p2[1] + ', ' +
+        p3[0] + ' ' + p3[1];
       }
 
       // Toggle children on click.
@@ -370,8 +450,8 @@
         var heightMargin = height - options.margin.top - options.margin.bottom,
         widthMargin = width - options.margin.left - options.margin.right;
         // declares a tree layout and assigns the size
-        treemap = d3.tree().size([heightMargin, widthMargin])
-        .separation(separationFun);
+        dims = {w: widthMargin, h: heightMargin};
+        makeTreemap();
 
         // Calculate a reasonable link length, if not otherwise specified
         if (!options.linkLength) {
@@ -404,7 +484,8 @@
           options: options,
           update: update,
           svg: svg,
-          centerTree: centerTree
+          centerTree: centerTree,
+          setLayout: setLayout
         };
       },
 
@@ -427,8 +508,8 @@
           }
         }
         // Update the treemap to fit the new canvas size
-        treemap = d3.tree().size([heightMargin, widthMargin])
-        .separation(separationFun);
+        dims = {w: widthMargin, h: heightMargin};
+        makeTreemap();
         update(root)
       },
       // Make the instance properties available as a property of the widget

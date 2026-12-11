@@ -90,6 +90,19 @@ Forked      : https://d3js.org/d3-hierarchy/tree
       <button class="button-switch" id="expandAllBtn" type="button" style="flex:1;margin:0">Expand All</button>
       <button class="button-switch" id="collapseAllBtn" type="button" style="flex:1;margin:0">Collapse All</button>
     </div>
+    <button class="button-switch" id="fitBtn" type="button" style="display:block;width:100%;margin:6px 0 0 0;box-sizing:border-box">Fit to screen</button>
+    <div class="physics-control">
+      <label for="layoutSelect">Layout</label>
+      <select id="layoutSelect" class="search-input" style="padding:6px 8px">
+        <option value="horizontal">Horizontal</option>
+        <option value="vertical">Vertical</option>
+        <option value="radial">Radial</option>
+      </select>
+    </div>
+    <div class="physics-control">
+      <label for="levelSlider">Visible levels <span class="val" id="levelVal">all</span></label>
+      <input type="range" id="levelSlider" min="0" max="1" step="1" value="1">
+    </div>
     <div class="physics-control">
       <label for="fontSizeSlider">Font size <span class="val" id="fontSizeVal">{{ fontsize }}</span></label>
       <input type="range" id="fontSizeSlider" min="6" max="24" step="1" value="{{ fontsize }}">
@@ -121,8 +134,13 @@ Forked      : https://d3js.org/d3-hierarchy/tree
         <option value="branch">By branch</option>
       </select>
     </div>
+    <div class="physics-control">
+      <label for="durationSlider">Animation duration <span class="val" id="durationVal">750 ms</span></label>
+      <input type="range" id="durationSlider" min="0" max="2000" step="50" value="750">
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px"><input type="checkbox" id="edgeWeightColorChk"> Color edges by weight</label>
     <label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px"><input type="checkbox" id="hoverPathChk" checked> Highlight path on hover</label>
-    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size, horizontal spacing, node size, edge width (0 = all edges equal), link opacity and colors.</div>
+    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size, horizontal spacing, node size, edge width (0 = all edges equal), link opacity, colors and layout.</div>
   </div>
 </div>
 {% endif %}
@@ -147,6 +165,9 @@ Forked      : https://d3js.org/d3-hierarchy/tree
                         "linkOpacity": 1,
                         "palette": "original",
                         "hoverPath": true,
+                        "layout": "horizontal",
+                        "duration": 750,
+                        "edgeColorByWeight": false,
                         "tooltip": true,
                         "collapsed": false,
                         "zoomable": true,
@@ -275,6 +296,7 @@ Forked      : https://d3js.org/d3-hierarchy/tree
     }
     expand(inst.root);
     inst.update(inst.root);
+    syncLevelSlider(null);
   }
   function collapseAll() {
     var inst = getTreeInstance();
@@ -288,6 +310,7 @@ Forked      : https://d3js.org/d3-hierarchy/tree
     }
     if (inst.root.children) inst.root.children.forEach(collapse);
     inst.update(inst.root);
+    syncLevelSlider(1);
   }
   var expandBtn = document.getElementById('expandAllBtn');
   var collapseBtn = document.getElementById('collapseAllBtn');
@@ -385,6 +408,63 @@ Forked      : https://d3js.org/d3-hierarchy/tree
     });
   }
 
+  // ---- Layout, visible levels, fit, animation, edge colors ----
+  var levelSlider = document.getElementById('levelSlider');
+  var levelVal = document.getElementById('levelVal');
+  function treeMaxDepth(inst) {
+    var m = 0;
+    (function walk(n, d) {
+      if (d > m) m = d;
+      (n.children || n._children || []).forEach(function(c) { walk(c, d + 1); });
+    })(inst.root, 0);
+    return m;
+  }
+  function syncLevelSlider(value) {
+    var inst = getTreeInstance();
+    if (!inst || !inst.root || !levelSlider) return;
+    var max = treeMaxDepth(inst);
+    levelSlider.max = max;
+    levelSlider.value = (value == null) ? max : Math.min(value, max);
+    if (levelVal) levelVal.textContent = (+levelSlider.value >= max) ? 'all' : levelSlider.value;
+  }
+  if (levelSlider) {
+    levelSlider.addEventListener('input', function() {
+      var inst = getTreeInstance();
+      if (!inst || !inst.root || !inst.update) return;
+      var k = +levelSlider.value, max = treeMaxDepth(inst);
+      if (levelVal) levelVal.textContent = (k >= max) ? 'all' : k;
+      // Nodes shallower than k are open; nodes at depth k are shown but closed.
+      (function apply(n) {
+        var kids = n.children || n._children;
+        if (kids) {
+          if (n.depth < k) { n.children = kids; n._children = null; }
+          else { n._children = kids; n.children = null; }
+          kids.forEach(apply);
+        }
+      })(inst.root);
+      inst.update(inst.root);
+    });
+  }
+  var fitBtn = document.getElementById('fitBtn');
+  if (fitBtn) fitBtn.addEventListener('click', function() {
+    var inst = getTreeInstance();
+    if (inst && inst.centerTree) inst.centerTree(true);
+  });
+  var layoutSel = document.getElementById('layoutSelect');
+  if (layoutSel) layoutSel.addEventListener('change', function() {
+    var inst = getTreeInstance();
+    if (inst && inst.setLayout) inst.setLayout(layoutSel.value);
+  });
+  bindOpt('durationSlider', 'durationVal', 'duration', function(v) { return v + ' ms'; });
+  var edgeColorChk = document.getElementById('edgeWeightColorChk');
+  if (edgeColorChk) edgeColorChk.addEventListener('change', function() {
+    var inst = getTreeInstance();
+    if (inst && inst.options) {
+      inst.options.edgeColorByWeight = edgeColorChk.checked;
+      if (inst.update && inst.root) inst.update(inst.root);
+    }
+  });
+
   var linkSlider = document.getElementById('linkLengthSlider');
   var linkVal = document.getElementById('linkLengthVal');
   if (linkSlider) {
@@ -480,6 +560,7 @@ Forked      : https://d3js.org/d3-hierarchy/tree
     // Prefer explicit export set by the widget
     if (window.__d3treeInstance) {
       var inst = window.__d3treeInstance;
+      syncLevelSlider(null);
       if (inst.options && inst.options.linkLength && linkSlider) {
         linkSlider.value = Math.max(20, Math.min(300, inst.options.linkLength));
         if (linkVal) linkVal.textContent = Math.round(inst.options.linkLength) + 'px';
