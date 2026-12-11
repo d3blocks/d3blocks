@@ -98,7 +98,11 @@ Forked      : https://d3js.org/d3-hierarchy/tree
       <label for="linkLengthSlider">Link length <span class="val" id="linkLengthVal">{{ link_length }}px</span></label>
       <input type="range" id="linkLengthSlider" min="20" max="300" step="5" value="{{ link_length }}">
     </div>
-    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size and horizontal spacing.</div>
+    <div class="physics-control">
+      <label for="edgeWidthSlider">Edge width multiplier <span class="val" id="edgeWidthVal">1.0x</span></label>
+      <input type="range" id="edgeWidthSlider" min="0" max="10" step="0.1" value="1">
+    </div>
+    <div style="font-size:11px;opacity:0.6;margin-top:6px">Expand/collapse all nodes, or adjust label size, horizontal spacing and edge width multiplier (0 = all edges equal).</div>
   </div>
 </div>
 {% endif %}
@@ -118,6 +122,7 @@ Forked      : https://d3js.org/d3-hierarchy/tree
                     	"attribute": "Title",
                     	"linkLength": {{ link_length }},
                         "fontSize": {{ fontsize }},
+                        "edgeWidthScale": 1,
                         "tooltip": true,
                         "collapsed": false,
                         "zoomable": true,
@@ -303,6 +308,20 @@ Forked      : https://d3js.org/d3-hierarchy/tree
       var inst = getTreeInstance();
       if (inst && inst.options) {
         inst.options.fontSize = v;
+        if (inst.update && inst.root) inst.update(inst.root);
+      }
+    });
+  }
+
+  var edgeSlider = document.getElementById('edgeWidthSlider');
+  var edgeVal = document.getElementById('edgeWidthVal');
+  if (edgeSlider) {
+    edgeSlider.addEventListener('input', function() {
+      var v = +edgeSlider.value;
+      if (edgeVal) edgeVal.textContent = v.toFixed(1) + 'x';
+      var inst = getTreeInstance();
+      if (inst && inst.options) {
+        inst.options.edgeWidthScale = v;
         if (inst.update && inst.root) inst.update(inst.root);
       }
     });

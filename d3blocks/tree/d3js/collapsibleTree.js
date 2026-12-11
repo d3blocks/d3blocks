@@ -68,6 +68,21 @@
       }
     }
 
+    // Edge width with a user-controlled multiplier (Physics panel slider).
+    // scale = 1 -> original widths; scale = 0 -> every edge gets the same
+    // width (the mean of all edge widths); scale > 1 exaggerates differences.
+    function edgeWidth(d) {
+      var w = (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
+      var m = (options.edgeWidthScale == null) ? 1 : +options.edgeWidthScale;
+      var all = root.descendants().slice(1), sum = 0, n = 0;
+      all.forEach(function(k) {
+        sum += (k.data && k.data.edge_size != null) ? k.data.edge_size : 1.5;
+        n++;
+      });
+      var base = n ? sum / n : 1.5;
+      return Math.max(0.5, base + (w - base) * m);
+    }
+
     function update(source) {
 
       // Assigns the x and y position for the nodes
@@ -178,10 +193,7 @@
       // Enter any new links at the parent's previous position.
       var linkEnter = link.enter().insert('path', 'g')
       .attr('class', 'link')
-      .style('stroke-width', function(d) {
-        // edge_size on the child node encodes weight/frequency (unique_nodes=True)
-        return (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
-      })
+      .style('stroke-width', edgeWidth)
       .attr('d', function(d){
         var o = { x: source.x0, y: source.y0 }
         return diagonal(o, o)
@@ -194,9 +206,7 @@
       linkUpdate.transition()
       .duration(duration)
       .attr('d', function(d){ return diagonal(d, d.parent) })
-      .style('stroke-width', function(d) {
-        return (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
-      });
+      .style('stroke-width', edgeWidth);
 
       // Remove any exiting links
       var linkExit = link.exit().transition()
