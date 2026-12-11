@@ -178,8 +178,10 @@
       // Enter any new links at the parent's previous position.
       var linkEnter = link.enter().insert('path', 'g')
       .attr('class', 'link')
-      // Potentially, this may one day be mappable
-      // .style('stroke-width', function(d) { return d.data.linkWidth || 1 })
+      .style('stroke-width', function(d) {
+        // edge_size on the child node encodes weight/frequency (unique_nodes=True)
+        return (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
+      })
       .attr('d', function(d){
         var o = { x: source.x0, y: source.y0 }
         return diagonal(o, o)
@@ -191,7 +193,10 @@
       // Transition back to the parent element position
       linkUpdate.transition()
       .duration(duration)
-      .attr('d', function(d){ return diagonal(d, d.parent) });
+      .attr('d', function(d){ return diagonal(d, d.parent) })
+      .style('stroke-width', function(d) {
+        return (d.data && d.data.edge_size != null) ? d.data.edge_size : 1.5;
+      });
 
       // Remove any exiting links
       var linkExit = link.exit().transition()

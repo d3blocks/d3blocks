@@ -7,6 +7,7 @@ Github      : https://github.com/d3blocks/d3blocks
 License     : GPL3
 """
 from jinja2 import Environment, PackageLoader
+import json
 
 try:
     from .. utils import convert_dataframe_dict, set_path, pre_processing, update_config, set_labels, write_html_file, vec2flare_v2, is_circular, include_save_to_svg_script, set_logo, resolve_color_background
@@ -39,7 +40,11 @@ def set_config(config={}, margin={}, font={}, border={}, **kwargs):
     config['save_button'] = kwargs.get('save_button', True)
     config['show_side_panel'] = kwargs.get('show_side_panel', True)
     config['show_top_panel'] = kwargs.get('show_top_panel', True)
-    # return
+    # unique_nodes=True  → original global-unique labels; edge width from weight/frequency.
+    # unique_nodes=False → allow same label under different parents (path-based).
+    config['unique_nodes'] = kwargs.get('unique_nodes', False)
+    # Optional edge-width scale when unique_nodes=True: [min_px, max_px]
+    config['edge_width_range'] = kwargs.get('edge_width_range', [1.0, 8.0])
     return config
 
 
@@ -63,12 +68,9 @@ def set_edge_properties(df, **kwargs):
         DataFrame.
 
     """
-    # node_properties = kwargs.get('node_properties')
     logger = kwargs.get('logger', None)
     df = df.copy()
     df = pre_processing(df, labels=df.columns.values[:-1].astype(str))
-    # Create unique dataframe, udpate weights
-    # df = create_unique_dataframe(df, logger=logger)
     return df
 
 
@@ -88,7 +90,9 @@ def set_node_properties(df, **kwargs):
         Dictionary containing the label properties.
 
     """
-    # Get unique label
+    # Get unique label (styling is shared by name; hierarchy may still
+    # contain multiple instances of the same label under different parents
+    # when unique_nodes=False)
     col_labels = kwargs.get('labels', ['source', 'target'])
     logger = kwargs.get('logger', None)
     uilabels = set_labels(df, col_labels=col_labels, logger=logger)
@@ -104,8 +108,148 @@ def set_node_properties(df, **kwargs):
                               'edge_color': '#000000',
                               'opacity': 0.95}
 
-    # Return
     return dict_labels
+
+
+def _normalize_weights(df, width_range=(1.0, 8.0)):
+    """Map edge weights to a stroke-width range. Returns dict (source, target) -> width."""
+    if 'weight' not in df.columns:
+        return {}
+    w = df['weight'].astype(float)
+    wmin, wmax = float(w.min()), float(w.max())
+    lo, hi = float(width_range[0]), float(width_range[1])
+    if wmax <= wmin:
+        # Constant weight → mid-range
+        mid = (lo + hi) / 2.0
+        return {(str(r['source']), str(r['target'])): mid for _, r in df.iterrows()}
+    scale = (hi - lo) / (wmax - wmin)
+    out = {}
+    for _, r in df.iterrows():
+        key = (str(r['source']), str(r['target']))
+        out[key] = lo + (float(r['weight']) - wmin) * scale
+    return out
+
+
+def _props_for(name, node_properties, edge_size=1):
+    """Build the visual property dict for a hierarchy node."""
+    p = node_properties.get(name) if node_properties else None
+    if p is None:
+        return {
+            'node_color': '#D33F6A',
+            'node_size': 10,
+            'tooltip': name,
+            'edge_size': edge_size,
+            'edge_color': '#000000',
+            'node_opacity': 0.95,
+        }
+    if p.get('tooltip') == p.get('label'):
+        tooltip = p['tooltip']
+    elif p.get('tooltip') == '':
+        tooltip = ''
+    else:
+        tooltip = name + '<br>' + str(p.get('tooltip', ''))
+    # Prefer explicit edge_size from weight mapping; fall back to node_properties
+    es = edge_size if edge_size is not None else p.get('edge_size', 1)
+    return {
+        'node_color': p.get('color', '#D33F6A'),
+        'node_size': p.get('size', 10),
+        'tooltip': tooltip,
+        'edge_size': es,
+        'edge_color': p.get('edge_color', '#000000'),
+        'node_opacity': p.get('opacity', 0.95),
+    }
+
+
+def _vec2flare_tree(df, node_properties=None, logger=None, unique_nodes=False, edge_width_range=(1.0, 8.0)):
+    """Convert source-target edges into a hierarchy for the collapsible tree.
+
+    unique_nodes=False (default)
+        Path-based: same label allowed under different parents.
+        Multiple roots wrapped under a synthetic "root".
+
+    unique_nodes=True
+        Global uniqueness (original semantics): a label appears once;
+        later encounters are skipped. Edge stroke width is set from
+        normalized weight / frequency of the connecting edge.
+    """
+    if node_properties is None:
+        node_properties = {}
+
+    # Pre-compute normalized edge widths from weight (used when unique_nodes=True)
+    edge_widths = _normalize_weights(df, width_range=edge_width_range) if unique_nodes else {}
+
+    def build_node(name, path, incoming_edge_size=1):
+        if unique_nodes:
+            # Global uniqueness: once seen anywhere, never again
+            if name in path:
+                return None
+            # path doubles as the global visited set
+            path = path | {name}
+        else:
+            # Path-based cycle detection only
+            if name in path:
+                return None
+            path = path | {name}
+
+        node = {'name': name}
+        node.update(_props_for(name, node_properties, edge_size=incoming_edge_size))
+
+        children = []
+        sub = df.loc[df['source'].astype(str) == str(name)]
+        for _, row in sub.iterrows():
+            tgt = str(row['target'])
+            # Width of the edge that leads into this child
+            child_edge_size = edge_widths.get((str(name), tgt), 1) if unique_nodes else 1
+            if unique_nodes and tgt in path:
+                continue  # already placed elsewhere
+            child = build_node(tgt, path, incoming_edge_size=child_edge_size)
+            if child is not None:
+                children.append(child)
+                if unique_nodes:
+                    # Mark child as globally visited so siblings/other branches skip it
+                    path = path | {tgt}
+
+        if children:
+            node['children'] = children
+        return node
+
+    targets = set(df['target'].astype(str).unique())
+    roots = [s for s in df['source'].astype(str).unique() if s not in targets]
+
+    if not roots:
+        roots = list(df['source'].astype(str).unique())
+        if logger is not None:
+            logger.warning('No pure roots found; using all unique sources as roots.')
+
+    if unique_nodes:
+        # Original behaviour: single hierarchy from the first root only
+        hierarchy = build_node(roots[0], set(), incoming_edge_size=1)
+        if hierarchy is None:
+            hierarchy = {'name': roots[0], 'children': []}
+    else:
+        if len(roots) == 1:
+            hierarchy = build_node(roots[0], set())
+        else:
+            children = []
+            for r in roots:
+                child = build_node(r, set())
+                if child is not None:
+                    children.append(child)
+            hierarchy = {
+                'name': 'root',
+                'node_color': '#888888',
+                'node_size': 8,
+                'tooltip': 'root',
+                'edge_size': 1,
+                'edge_color': '#000000',
+                'node_opacity': 0.9,
+                'children': children,
+            }
+
+    if hierarchy is None:
+        hierarchy = {'name': 'root', 'children': []}
+
+    return json.dumps(hierarchy, indent=4)
 
 
 def show(df, **kwargs):
@@ -144,14 +288,24 @@ def show(df, **kwargs):
     if is_circular(df, logger):
         logger.warning("The dataframe seems to be circular which can not be handled by this chart!")
 
-    # Create the data from the input of javascript
-    X = vec2flare_v2(df, node_properties, logger=logger)
-    # Make it a string because the javascript is sensetive to quote differences.
+    unique_nodes = config.get('unique_nodes', False)
+    edge_width_range = config.get('edge_width_range', [1.0, 8.0])
+
+    # Unified hierarchy builder (handles both modes)
+    X = _vec2flare_tree(
+        df,
+        node_properties,
+        logger=logger,
+        unique_nodes=unique_nodes,
+        edge_width_range=edge_width_range,
+    )
+
+    # Make it a string because the javascript is sensitive to quote differences.
     X = str(X)
     X = X.replace("'", '"')
 
     # Set logo
-    config['logo_base64'] = set_logo(filepath=config['logo'])
+    config['logo_base64'] = set_logo(filepath=config.get('logo'))
 
     # Write to HTML
     return write_html(X, config, logger)
