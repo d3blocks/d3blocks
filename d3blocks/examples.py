@@ -1,5 +1,18 @@
 from d3blocks import D3Blocks
 d3 = D3Blocks()
+df = d3.import_example('energy')
+
+# Default (False): allow same label under different parents (fixed behaviour)
+d3.tree(df, filepath='tree.html')
+
+# Original behaviour: globally unique labels (first occurrence wins)
+d3.tree(df, unique_nodes=True, filepath='tree_original.html')
+
+
+# %%
+
+from d3blocks import D3Blocks
+d3 = D3Blocks()
 df = d3.import_example('titanic')
 
 from pca import pca

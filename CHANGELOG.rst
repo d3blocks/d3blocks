@@ -34,6 +34,21 @@ All diagram blocks (flowgraph, sequence, erd)
 * One rule for every Mermaid reader: each statement is understood, ignored (comments, init
   directives, ``accTitle`` / ``accDescr``) or raises a ``ValueError`` naming its line.
 
+Tree
+====
+
+* New Physics panel controls: edge width multiplier (0 gives all edges the same width, up to 10x),
+  node size multiplier, link opacity, animation duration and a Fit to screen button.
+* Colour palettes: depth gradients (Viridis, Warm, Cool, Sunset) or by branch, with edges taking
+  the colour of the node they lead into. Optionally colour edges by weight (blue to red).
+* Layouts: horizontal, vertical and radial, switchable from the panel.
+* Visible levels slider: opens the tree down to a chosen depth.
+* Highlight path on hover: the route to the root stays bright while the rest fades.
+* Vertical layout: angled labels (``Label angle`` slider) and automatic sibling spacing, so
+  neighbouring labels do not overlap.
+* Edge width and edge colour by weight only differ between edges when edge weights differ
+  (``unique_nodes=True``).
+
 Behaviour changes
 =================
 
@@ -42,3 +57,5 @@ Behaviour changes
 * Flowgraph: Mermaid flowchart statements that do not parse, ``click`` and a ``direction`` inside a
   subgraph now raise a ``ValueError`` instead of being skipped with a warning.
 * Flowgraph: ``dark_mode`` accepts only ``True``, ``False`` or ``'auto'``.
+* Tree: horizontal labels now switch sides when a node gains or loses children, instead of keeping
+  the side they had when first drawn.
