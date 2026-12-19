@@ -2395,10 +2395,13 @@ class D3Blocks():
                 * True: Use IPython to show chart in notebook.
                 * False: Do not use IPython.
         show_side_panel : bool, (default: True)
-            Render the side panels (Export, Network Statistic, Physics, etc.).
+            Render the side panels (Export, Network Statistic, Physics, Statistical Enrichments, Variables, etc.).
+            This also enables node selection (Select button in the top panel) and the bottom results panel:
+            select nodes, then test which properties (Louvain group, node shape, network statistics) are enriched in the selection.
             Set to False when embedding the generated HTML into an existing page/app that provides its own UI chrome (streamlit).
         show_top_panel : bool, (default: True)
-            Render the top chrome (logo, search field, and the Dark Mode / Hide Edges / Show Density buttons).
+            Render the top chrome (logo, search field, and the Select / Hide Edges / Show Density / light-dark mode buttons).
+            The Select button is only shown when show_side_panel=True.
         overwrite : bool, (default: True)
                 * True: Overwrite the html in the destination directory.
                 * False: Do not overwrite destination file but show warning instead.

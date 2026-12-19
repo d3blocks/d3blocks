@@ -1,4 +1,20 @@
 from d3blocks import D3Blocks
+
+# Initialize
+d3 = D3Blocks()
+# Import example
+df = d3.import_example('energy') # 'bigbang', 'stormofswords'
+# Create network using default
+d3.d3graph(df, filepath='d3graph.html', showfig=False, show_side_panel=True)
+
+# Change scaler
+# d3.d3graph(df, scaler='minmax', showfig=False)
+
+
+# %%
+
+
+from d3blocks import D3Blocks
 d3 = D3Blocks()
 df = d3.import_example('energy')
 
