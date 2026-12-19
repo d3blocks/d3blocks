@@ -42,11 +42,12 @@ dependencies = [
     'datazets>=0.1.7',
     'd3graph>=3.3.0',
     'ismember>=1.0.1',
-    'pandas<3',
+    'pandas',
     'tqdm',
     'requests',
     'jinja2',
     'scikit-learn',
+    'opencv-python',
 ]
 
 
