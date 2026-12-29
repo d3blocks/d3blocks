@@ -86,6 +86,7 @@ def set_config(config={}, font={}, **kwargs):
     config["show_edge_labels"] = kwargs.get("show_edge_labels", True)
     config["show_groups"] = kwargs.get("show_groups", True)
     config["show_title"] = kwargs.get("show_title", True)
+    config["legend"] = kwargs.get("legend", None)
     config["show_legend"] = kwargs.get("show_legend", True)
     config["animate"] = kwargs.get("animate", True)
     # GUI
@@ -174,9 +175,9 @@ def set_edge_properties(df=None, logger=None, **kwargs):
         out[column] = pd.Series(
             [_clean(v) for v in values], index=df.index, dtype=object
         )
-    kinds = df["kind"] if "kind" in df.columns else ["sync"] * len(df)
+    kinds = df["kind"] if "kind" in df.columns else [None] * len(df)
     out["kind"] = pd.Series(
-        [_clean(v) or "sync" for v in kinds], index=df.index, dtype=object
+        [_clean(v) or None for v in kinds], index=df.index, dtype=object
     )
     both = df["bidirectional"] if "bidirectional" in df.columns else [False] * len(df)
     out["bidirectional"] = pd.Series(
@@ -295,6 +296,8 @@ def prepare_data(df, node_properties, config, logger=None):
     filled = set()
     for n in nodes:
         filled.update(_ancestors(n["name"], parents))
+    conceptual = {n["name"] for n in nodes if n["shape"] == "box"}
+    conceptual |= {g["name"] for g in groups if g["type"] == "area"}
     edges = []
     for row in df.to_dict(orient="records"):
         for end in (row["source"], row["target"]):
@@ -316,6 +319,10 @@ def prepare_data(df, node_properties, config, logger=None):
                     "architecture: [%s] can not connect to the group [%s] that contains it."
                     % (inner, outer)
                 )
+        if row["kind"] is None:
+            # A line between boxes or areas is a relationship, not a request.
+            plain = {row["source"], row["target"]} & conceptual
+            row["kind"] = "relation" if plain else "sync"
         if row["kind"] not in KINDS:
             if logger is not None:
                 logger.warning(
@@ -336,7 +343,7 @@ def prepare_data(df, node_properties, config, logger=None):
         "edges": edges,
         "groups": [g for g in groups if g["name"] in filled],
         "icons": icons,
-        "kinds": KINDS,
+        "kinds": _legend(config.get("legend")),
         "grid": grid,
         "columns": columns,
     }
@@ -429,6 +436,23 @@ def _number(value, key, name):
             % (key, name, value)
         )
     return number
+
+
+def _legend(texts):
+    """Connection kinds, with the legend texts of the user."""
+    texts = texts or {}
+    unknown = sorted(set(texts) - set(KINDS))
+    if unknown:
+        raise ValueError(
+            "architecture: legend has unknown kind(s) %s. Choose from %s."
+            % (unknown, list(KINDS))
+        )
+    return {
+        kind: {**style, "label": str(texts[kind]), "named": True}
+        if kind in texts
+        else style
+        for kind, style in KINDS.items()
+    }
 
 
 def _count(value, key, name):

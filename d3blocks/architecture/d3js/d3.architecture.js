@@ -527,7 +527,7 @@
       var range = sideRange(same[0].name, same[0].side), size = range[1] - range[0], middle = (range[0] + range[1]) / 2;
       var at = size < 110 ? same.map(function (d, i) { return spread(i, same.length, size); }) : facing(same, range).map(function (v) { return v - middle; });
       same.forEach(function (d, i) {
-        d.e[d.key] = { p: portPoint(d.name, d.side, at[i]), side: d.side, range: range, alone: same.length === 1 };
+        d.e[d.key] = { p: portPoint(d.name, d.side, at[i]), side: d.side, name: d.name, range: range, alone: same.length === 1 };
       });
     });
     list.forEach(straighten);
@@ -566,6 +566,52 @@
     return groups.map(function (g) { return { x0: g.box.x, y0: g.box.y, x1: g.box.x + headerWidth(g) - 8, y1: g.box.y + 26 }; });
   }
 
+  // The title of a boundary moves along the top to a place without connectors. When there is none, the
+  // connectors are interrupted behind it (g.gap), so that the text always stays readable.
+  function titleBox(g, shift) {
+    var area = isArea(g), x = g.box.x + shift + (area ? AREA_PAD.side : 0);
+    return { x0: x - 4, x1: x + headerWidth(g) - (area ? 30 : 12) + 4, y0: g.box.y + (area ? 7 : 0), y1: g.box.y + (area ? 31 : 27) };
+  }
+  function placeTitles() {
+    groups.forEach(function (g) {
+      var base = titleBox(g, 0), room = Math.max(0, g.box.w - headerWidth(g)), lines = [], labels = [];
+      function inBand(b) { return b.y1 > base.y0 && b.y0 < base.y1 && b.x1 > g.box.x && b.x0 < g.box.x + g.box.w; }
+      edges.forEach(function (e) {
+        for (var i = 1; i < e.points.length; i++) {
+          var p = e.points[i - 1], q = e.points[i];
+          var s = { x0: Math.min(p.x, q.x) - 2, x1: Math.max(p.x, q.x) + 2, y0: Math.min(p.y, q.y) - 2, y1: Math.max(p.y, q.y) + 2 };
+          if (inBand(s)) lines.push(s);
+        }
+        if (e.at && inBand(labelBox(e))) labels.push(labelBox(e));
+      });
+      function clear(list) { return function (shift) { return !list.some(function (b) { return b.x1 > base.x0 + shift && b.x0 < base.x1 + shift; }); }; }
+      var spots = [0].concat(lines.concat(labels).map(function (b) { return b.x1 + 1 - base.x0; }), room)
+        .filter(function (v) { return v >= 0 && v <= room; }).sort(d3.ascending);
+      var spot = spots.find(clear(lines.concat(labels)));
+      g.gap = spot === undefined;
+      g.shift = g.gap ? spots.find(clear(labels)) || 0 : spot;
+    });
+  }
+  function headerAt(g) { return 'translate(' + (g.box.x + g.shift) + ',' + g.box.y + ')'; }
+
+  function drawTitleGaps() {
+    svg.select('#ar-title-mask').remove();
+    var gaps = state.showGroups ? groups.filter(function (g) { return g.gap; }) : [];
+    gEdges.attr('mask', gaps.length ? 'url(#ar-title-mask)' : null);
+    if (!gaps.length) return;
+    var x = d3.extent(d3.merge(edges.map(function (e) { return e.points; })), function (p) { return p.x; });
+    var y = d3.extent(d3.merge(edges.map(function (e) { return e.points; })), function (p) { return p.y; });
+    var mask = viewport.insert('mask', ':first-child').attr('id', 'ar-title-mask').attr('maskUnits', 'userSpaceOnUse');
+    [mask, mask.append('rect').attr('fill', '#fff')].forEach(function (el) {
+      el.attr('x', x[0] - 60).attr('y', y[0] - 60).attr('width', x[1] - x[0] + 120).attr('height', y[1] - y[0] + 120);
+    });
+    gaps.forEach(function (g) {
+      var b = titleBox(g, g.shift);
+      mask.append('rect').attr('class', 'ar-title-gap').attr('data-name', g.name).attr('fill', '#000')
+        .attr('x', b.x0).attr('y', b.y0).attr('width', b.x1 - b.x0).attr('height', b.y1 - b.y0);
+    });
+  }
+
   function addSegments(used, pts) {
     for (var i = 1; i < pts.length; i++) used.push([pts[i - 1], pts[i]]);
   }
@@ -578,14 +624,41 @@
 
   // Shortest right-angled path with few bends (A* over the lines next to the obstacles).
   function findRoute(from, to, obstacles, used, headers, foreign) {
-    function stub(end) { var d = NORMAL[end.side]; return { x: end.p.x + d[0] * STUB, y: end.p.y + d[1] * STUB }; }
-    var a = stub(from), b = stub(to);
+    function stub(end, length) { var d = NORMAL[end.side]; return { x: end.p.x + d[0] * length, y: end.p.y + d[1] * length }; }
+    var a = stub(from, STUB), b = stub(to, STUB);
     var fallback = [from.p, a, NORMAL[from.side][0] ? { x: (a.x + b.x) / 2, y: a.y } : { x: a.x, y: (a.y + b.y) / 2 },
       NORMAL[from.side][0] ? { x: (a.x + b.x) / 2, y: b.y } : { x: b.x, y: (a.y + b.y) / 2 }, b, to.p];
-    if (nodes.length > 80) return orthogonal(fallback);
+    if (nodes.length > 250) return orthogonal(fallback);
+    // Where blocks or areas are close together: shorter ends, then also less distance to the blocks.
+    function free(p, clear) {
+      return !obstacles.some(function (o) { return p.x > o.x0 - clear && p.x < o.x1 + clear && p.y > o.y0 - clear && p.y < o.y1 + clear; }) &&
+        !foreign.some(function (o) { return p.x > o.x0 && p.x < o.x1 && p.y > o.y0 && p.y < o.y1; });
+    }
+    function shortest(end, clear) {
+      var length = [STUB, 15, 11, clear + 0.5].find(function (l) { return free(stub(end, l), clear); });
+      return stub(end, length || clear + 0.5);
+    }
+    return searchRoute(from, to, shortest(from, CLEAR), shortest(to, CLEAR), CLEAR, obstacles, used, headers, foreign) ||
+      searchRoute(from, to, shortest(from, 3), shortest(to, 3), 3, obstacles, used, headers, foreign) || otherSides() || orthogonal(fallback);
+    // The preferred sides are boxed in: the shortest route between any other two.
+    function otherSides() {
+      var found = null, shortestLength = Infinity;
+      ['E', 'W', 'S', 'N'].forEach(function (s) {
+        ['E', 'W', 'S', 'N'].forEach(function (t) {
+          var p = { side: s, p: portPoint(from.name, s, 0) }, q = { side: t, p: portPoint(to.name, t, 0) };
+          var route = searchRoute(p, q, shortest(p, 3), shortest(q, 3), 3, obstacles, used, headers, foreign);
+          var length = route ? d3.sum(d3.pairs(route), function (d) { return Math.abs(d[1].x - d[0].x) + Math.abs(d[1].y - d[0].y); }) : Infinity;
+          if (length < shortestLength) { found = route; shortestLength = length; }
+        });
+      });
+      return found;
+    }
+  }
 
+  function searchRoute(from, to, a, b, clear, obstacles, used, headers, foreign) {
     var xs = [a.x, b.x, (a.x + b.x) / 2], ys = [a.y, b.y, (a.y + b.y) / 2];
     obstacles.forEach(function (o) { xs.push(o.x0 - STUB, o.x1 + STUB); ys.push(o.y0 - STUB, o.y1 + STUB); });
+    if (clear < CLEAR) obstacles.forEach(function (o) { xs.push(o.x0 - clear - 1, o.x1 + clear + 1); ys.push(o.y0 - clear - 1, o.y1 + clear + 1); });
     foreign.forEach(function (o) { xs.push(o.x0 - 12, o.x1 + 12); ys.push(o.y0 - 12, o.y1 + 12); });
     used.forEach(function (s) {
       if (Math.abs(s[0].x - s[1].x) < 0.5) xs.push(s[0].x - 12, s[0].x + 12); else ys.push(s[0].y - 12, s[0].y + 12);
@@ -596,7 +669,7 @@
     }
     xs = lines(xs); ys = lines(ys);
     var nx = xs.length, DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
-    var near = obstacles.map(function (o) { return { x0: o.x0 - CLEAR, x1: o.x1 + CLEAR, y0: o.y0 - CLEAR, y1: o.y1 + CLEAR }; });
+    var near = obstacles.map(function (o) { return { x0: o.x0 - clear, x1: o.x1 + clear, y0: o.y0 - clear, y1: o.y1 + clear }; });
 
     function stepCost(x0, y0, x1, y1) {
       var lx = Math.min(x0, x1), hx = Math.max(x0, x1), ly = Math.min(y0, y1), hy = Math.max(y0, y1), i;
@@ -612,7 +685,7 @@
       }
       for (i = 0; i < foreign.length; i++) {
         var f = foreign[i];
-        if (hx > f.x0 && lx < f.x1 && hy > f.y0 && ly < f.y1) cost += 3 * (Math.min(hx, f.x1) - Math.max(lx, f.x0) + Math.min(hy, f.y1) - Math.max(ly, f.y0));
+        if (hx > f.x0 && lx < f.x1 && hy > f.y0 && ly < f.y1) cost += 40 * (Math.min(hx, f.x1) - Math.max(lx, f.x0) + Math.min(hy, f.y1) - Math.max(ly, f.y0));
       }
       for (i = 0; i < used.length; i++) {
         var p = used[i][0], q = used[i][1];
@@ -683,7 +756,7 @@
         push([total + rest(jx, jy), next, total]);
       }
     }
-    return orthogonal(fallback);
+    return null;
   }
 
   // Insert corners where two consecutive points are not on one horizontal or vertical line.
@@ -790,6 +863,7 @@
   }
 
   function drawGroups() {
+    placeTitles();
     gGroups.selectAll('*').remove(); gHeaders.selectAll('*').remove();
     if (!state.showGroups) return;
     groups.forEach(function (g) {
@@ -797,7 +871,7 @@
         .attr('fill', g.color).attr('fill-opacity', g.fill).attr('stroke', g.color).attr('stroke-width', isArea(g) ? 1 : 1.5)
         .attr('stroke-opacity', isArea(g) ? 0.5 : null)
         .attr('stroke-dasharray', g.dash || null);
-      var h = gHeaders.append('g').datum(g).attr('class', 'ar-header').attr('transform', 'translate(' + g.box.x + ',' + g.box.y + ')');
+      var h = gHeaders.append('g').datum(g).attr('class', 'ar-header').attr('transform', headerAt(g));
       if (isArea(g)) {
         h.append('rect').attr('width', headerWidth(g)).attr('height', 30).attr('fill', 'transparent');
         h.append('text').attr('class', 'ar-label').attr('x', AREA_PAD.side).attr('y', 24)
@@ -813,6 +887,7 @@
   }
 
   function drawEdges() {
+    drawTitleGaps();
     gEdges.selectAll('*').remove(); gLabels.selectAll('*').remove();
     edges.forEach(function (e) {
       var color = edgeColor(e), pts = shorten(e.points, END_GAP + ARROW - 1);
@@ -930,6 +1005,8 @@
       y0 = base - fs - 9;
     }
     var kinds = Object.keys(DATA.kinds).filter(function (k) { return edges.some(function (e) { return e.kind === k && !e.color; }); });
+    // One plain line for every relationship needs no explanation, unless it was given a text.
+    if (kinds.length === 1 && kinds[0] === 'relation' && !DATA.kinds.relation.named) kinds = [];
     if (state.showLegend && kinds.length) {
       var x = left, y = y1 + 36;
       kinds.forEach(function (k) {
@@ -998,9 +1075,9 @@
       dy = Math.round((lead.y + dy) / GRID) * GRID - lead.y;
     }
     dragged.from.forEach(function (f) { f.n.x = f.x + dx; f.n.y = f.y + dy; });
-    groupBoxes(); routeEdges(dragged.edges); placeNodes(); drawEdges();
+    groupBoxes(); routeEdges(dragged.edges); placeTitles(); placeNodes(); drawEdges();
     // Headers are moved, not redrawn: replacing the element would end its drag.
-    gHeaders.selectAll('.ar-header').attr('transform', function (g) { return 'translate(' + g.box.x + ',' + g.box.y + ')'; });
+    gHeaders.selectAll('.ar-header').attr('transform', headerAt);
     gGroups.selectAll('rect').data(groups).attr('x', function (g) { return g.box.x; }).attr('y', function (g) { return g.box.y; })
       .attr('width', function (g) { return g.box.w; }).attr('height', function (g) { return g.box.h; });
   }
@@ -1010,10 +1087,10 @@
       // Rounded like the saved positions, so those reproduce exactly this drawing.
       var at = currentPositions();
       nodes.forEach(function (n) { n.pos = at[n.name]; n.x = n.pos[0]; n.y = n.pos[1]; });
-      groupBoxes(); placeNodes(); drawGroups();
+      groupBoxes(); placeNodes();
       // One router for all connectors, instead of a mix with the ELK routes.
       edges.forEach(function (e) { e.points = null; });
-      routeEdges(edges); drawEdges(); drawChrome(); restoreHighlight();
+      routeEdges(edges); drawGroups(); drawEdges(); drawChrome(); restoreHighlight();
     }
     dragged = null;
   }
@@ -1206,7 +1283,7 @@
     });
   })();
 
-  function drawGroupsAndFrame() { drawGroups(); drawChrome(); }
+  function drawGroupsAndFrame() { drawGroups(); drawTitleGaps(); drawChrome(); }
 
   // Theme (theme.js: runtime toggle; dark_mode='auto' follows the OS until toggled). bind() ignores a missing button.
   D3BlocksTheme.bind('themeBtn');

@@ -92,6 +92,8 @@ each area arrange their contents in a grid, and areas stretch to line up. Areas 
 * ``span=2`` covers two columns; ``row`` and ``col`` choose the cell within an area.
 * An area without ``columns`` is laid out automatically when its contents are connected, and stacked otherwise.
 * A box takes the colour of its area. Icons and boxes can be mixed.
+* Connections of boxes and areas are relationships (``kind="relation"``). Give the legend your own texts with
+  ``legend={"relation": "Drives", "data": "Informs"}``.
 
 In DataFrame input, use ``shape="box"`` for nodes, ``type="area"`` for groups, and ``columns`` for both the
 groups and ``d3.architecture``. See ``examples/architecture_enterprise.py`` for a complete diagram.

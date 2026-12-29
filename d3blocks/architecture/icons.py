@@ -300,6 +300,7 @@ BOUNDARIES = {
 # Connection kinds: legend text, colour (None = theme colour) and dash pattern.
 KINDS = {
     "sync": {"label": "Synchronous request", "color": None, "dash": ""},
+    "relation": {"label": "Relationship", "color": None, "dash": ""},
     "async": {"label": "Asynchronous / event", "color": "#cf4488", "dash": "7 5"},
     "data": {"label": "Data access", "color": "#3f6fd8", "dash": ""},
     "security": {"label": "Authentication", "color": "#d0444f", "dash": "2 4"},

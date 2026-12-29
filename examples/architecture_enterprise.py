@@ -18,7 +18,6 @@ with Diagram(
     subtitle="How intent becomes design",
     support=None,
     dark_mode=False,
-    show_legend=False,
     columns=2,
     **output,
 ):

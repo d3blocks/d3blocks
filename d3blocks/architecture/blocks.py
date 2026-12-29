@@ -209,8 +209,9 @@ class Edge:
     ----------
     label, protocol, step, color, bidirectional
         See the columns of ``D3Blocks.architecture``.
-    kind : str, (default: 'sync')
-        'sync', 'async', 'data', 'security' or 'operations'.
+    kind : str, optional
+        'sync', 'async', 'data', 'security', 'operations' or 'relation'. Default: 'relation'
+        when an end is a Box or Area, otherwise 'sync'.
 
     """
 
@@ -219,7 +220,7 @@ class Edge:
         label=None,
         protocol=None,
         step=None,
-        kind="sync",
+        kind=None,
         color=None,
         bidirectional=False,
     ):

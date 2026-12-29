@@ -464,3 +464,26 @@ def test_architecture_grid_cells_are_per_boundary():
     draw(1)
     with pytest.raises(ValueError, match="share row"):
         draw(0)
+
+
+def test_architecture_kind_follows_what_is_connected():
+    with _diagram() as d:
+        with blocks.Area("Area") as area:
+            box = blocks.Box("Box")
+        a, b = blocks.Server("a"), blocks.Server("b")
+        a >> b >> box
+        a >> area
+        a >> blocks.Edge(kind="data") >> box
+    kinds = [e["kind"] for e in _payload(d.html)["edges"]]
+    assert kinds == ["sync", "relation", "relation", "data"]
+
+
+def test_architecture_legend_texts():
+    with _diagram(legend={"relation": "Drives"}) as d:
+        blocks.Box("One") >> blocks.Box("Two")
+    kinds = _payload(d.html)["kinds"]
+    assert (kinds["relation"]["label"], kinds["relation"]["named"]) == ("Drives", True)
+    assert kinds["data"]["label"] == "Data access"
+    with pytest.raises(ValueError, match="unknown kind"):
+        with _diagram(legend={"nope": "x"}):
+            blocks.Box("One") >> blocks.Box("Two")

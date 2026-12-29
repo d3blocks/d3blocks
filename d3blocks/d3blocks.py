@@ -3423,6 +3423,7 @@ class D3Blocks():
                      show_groups: bool = True,
                      show_title: bool = True,
                      show_legend: bool = True,
+                     legend: dict = None,
                      animate: bool = True,
                      font: dict = {'size': 13},
                      title: str = 'Architecture - D3blocks',
@@ -3453,7 +3454,8 @@ class D3Blocks():
                 * 'label': what is exchanged.
                 * 'protocol': shown below the label, such as 'HTTPS/443'.
                 * 'step': number of the step in the request flow.
-                * 'kind': 'sync' (default), 'async', 'data', 'security' or 'operations'; sets the line style and legend.
+                * 'kind': 'sync', 'async', 'data', 'security', 'operations' or 'relation'; sets the line style and
+                  legend. Default: 'relation' when an end is a box or an 'area', otherwise 'sync'.
                 * 'color': overrides the colour of the kind.
                 * 'bidirectional': True for an arrow head on both ends.
         nodes : dict or pd.DataFrame, (default: None)
@@ -3501,6 +3503,8 @@ class D3Blocks():
             Show the title and subtitle above the diagram.
         show_legend : bool, (default: True)
             Show the legend of connection kinds below the diagram.
+        legend : dict, (default: None)
+            Your own legend texts per kind, such as {'relation': 'Drives', 'data': 'Informs'}.
         animate : bool, (default: True)
             Move packets along the connections. Off when the operating system asks for reduced motion.
             Numbered steps can always be played with the 'Play flow' button in the top bar.
@@ -3582,7 +3586,7 @@ class D3Blocks():
             config=self.config, font=font, title=title, subtitle=subtitle, filepath=filepath, figsize=figsize,
             showfig=showfig, overwrite=overwrite, notebook=notebook, groups=groups, positions=positions,
             columns=columns, direction=direction, icon_size=icon_size, snap=snap, show_edge_labels=show_edge_labels,
-            show_groups=show_groups, show_title=show_title, show_legend=show_legend, animate=animate,
+            show_groups=show_groups, show_title=show_title, show_legend=show_legend, legend=legend, animate=animate,
             color_background=color_background, dark_mode=dark_mode, save_button=save_button,
             show_side_panel=show_side_panel, show_top_panel=show_top_panel,
             reset_properties=reset_properties, logger=logger,
