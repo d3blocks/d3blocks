@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture playground - D3Blocks</title>
+<style>
+:root { --bg: #fff; --soft: #f5f6f8; --line: #dfe3e8; --text: #1f2630; --muted: #69737f; --accent: #0f8f75; --error: #c0323d; --error-bg: #fdeeee;
+  --kw: #8a3ffc; --str: #1a7f37; --num: #b35900; --com: #7a8490; --cls: #0b62c4; color-scheme: light; }
+:root.dark { --bg: #1d2025; --soft: #25292f; --line: #383e47; --text: #e6e9ed; --muted: #98a2ae; --accent: #2cc5a4; --error: #ff8a8f; --error-bg: #3a2427;
+  --kw: #c39bff; --str: #7fd08f; --num: #f0a95e; --com: #7f8a96; --cls: #76b3ff; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-rows: auto 1fr; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", Helvetica, Arial, sans-serif; overflow: hidden; }
+header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+h1 { font-size: 15px; margin: 0 8px 0 0; }
+.grow { flex: 1; }
+button, select, input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; border-color: var(--line); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#status { color: var(--muted); font-size: 13px; min-width: 84px; }
+main { display: grid; grid-template-columns: 236px minmax(280px, var(--code, 38%)) 6px minmax(0, 1fr); min-height: 0; }
+aside, #editor-pane, #view { min-height: 0; min-width: 0; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--soft); }
+aside > div:first-child { padding: 10px; }
+#search { width: 100%; }
+#list { overflow: auto; flex: 1; padding: 0 6px 10px; }
+.group { width: 100%; display: flex; justify-content: space-between; border: 0; background: none; font-weight: 600; padding: 6px; }
+.group span { color: var(--muted); font-weight: 400; font-size: 12px; }
+.item { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 6px; text-align: left; }
+.item:hover, .group:hover { background: var(--line); }
+.item img, .item svg { width: 22px; height: 22px; flex: none; border-radius: 4px; }
+.item img { object-fit: contain; background: #fff; }
+.item svg { padding: 3px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.item b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: var(--muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.note { color: var(--muted); font-size: 12px; padding: 6px; }
+#editor-pane { display: flex; flex-direction: column; }
+#editor { position: relative; flex: 1; min-height: 0; overflow: hidden; --gutter: 46px; }
+#gutter, #paint, #code { font: 13px/20px "Cascadia Code", Consolas, Menlo, monospace; padding: 10px 0; margin: 0; tab-size: 4; font-variant-ligatures: none; }
+#gutter { position: absolute; left: 0; top: 0; width: var(--gutter); text-align: right; padding-right: 10px; color: var(--muted); user-select: none; }
+#gutter .bad { background: var(--error); color: var(--bg); border-radius: 3px; padding: 0 3px; }
+#paint, #code { position: absolute; left: var(--gutter); top: 0; white-space: pre; letter-spacing: 0; }
+#paint { pointer-events: none; padding-right: 20px; }
+#code { right: 0; bottom: 0; width: calc(100% - var(--gutter)); height: 100%; resize: none; border: 0; border-radius: 0; outline: 0; background: none; color: transparent; caret-color: var(--text); overflow: auto; }
+#code::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.kw { color: var(--kw); } .str { color: var(--str); } .num { color: var(--num); } .com { color: var(--com); } .cls { color: var(--cls); }
+#message { border-top: 1px solid var(--line); padding: 9px 14px; max-height: 32%; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 Consolas, Menlo, monospace; }
+#message.error { color: var(--error); background: var(--error-bg); }
+#message:empty { display: none; }
+#split { cursor: col-resize; background: var(--line); }
+#split:hover, #split:focus-visible { background: var(--accent); }
+#view-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#tools { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--soft); flex-wrap: wrap; }
+#tools button { padding: 3px 9px; font-size: 13px; }
+#view { position: relative; flex: 1; }
+#view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.resizing iframe { pointer-events: none; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; } aside, #split { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Architecture playground</h1>
+  <select id="examples" aria-label="Examples"><option value="">Examples…</option></select>
+  <span id="status" role="status">Starting…</span>
+  <span class="grow"></span>
+  <button id="positions" type="button" title="Write the positions of the dragged blocks into the code" disabled>Save positions</button>
+  <button id="copy" type="button">Copy code</button>
+  <button id="download" type="button" title="Download the diagram as one HTML file" disabled>Download HTML</button>
+  <button id="theme" type="button" aria-label="Switch theme">Theme</button>
+</header>
+<main>
+  <aside aria-label="Blocks">
+    <div><input id="search" type="search" placeholder="Search blocks: EC2, Kafka…" aria-label="Search blocks" /></div>
+    <div id="list"><div class="note">Loading blocks…</div></div>
+  </aside>
+  <div id="editor-pane">
+    <div id="editor">
+      <div id="gutter" aria-hidden="true"></div>
+      <pre id="paint" aria-hidden="true"></pre>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Python code"></textarea>
+    </div>
+    <div id="message" role="alert"></div>
+  </div>
+  <div id="split" role="separator" aria-orientation="vertical" aria-label="Resize the code" tabindex="0"></div>
+  <div id="view-pane">
+    <div id="tools" role="toolbar" aria-label="Diagram">
+      <button type="button" data-press="walkButton">▶ Play flow</button>
+      <button type="button" data-press="fitButton">Fit</button>
+      <button type="button" data-press="themeBtn">Dark / light</button>
+      <span class="grow"></span>
+      <button type="button" data-press="saveSvgButton">SVG</button>
+      <button type="button" data-press="savePngButton">PNG</button>
+    </div>
+    <div id="view"></div>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TOKEN = '__TOKEN__', KEY = 'd3blocks-architecture-playground';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function store(key, value) { try { if (value === undefined) return localStorage.getItem(KEY + key); localStorage.setItem(KEY + key, value); } catch (e) { return null; } }
+  function post(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Playground-Token': TOKEN }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+
+  // ------------------------------------------------------------ editor
+  var code = $('code'), badLine = null;
+  var KEYWORDS = /^(and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|nonlocal|not|or|pass|raise|return|True|try|while|with|yield)$/;
+  var TOKENS = /(#[^\n]*)|((?:\b[rbfuRBFU]{1,2})?(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\b\d[\w.]*)|([A-Za-z_]\w*)/g;
+  function paint() {
+    var out = document.createDocumentFragment(), last = 0, text = code.value, m;
+    TOKENS.lastIndex = 0;
+    while ((m = TOKENS.exec(text))) {
+      var cls = m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'num' : KEYWORDS.test(m[4]) ? 'kw' : /^[A-Z]/.test(m[4]) ? 'cls' : '';
+      if (!cls) continue;
+      out.append(text.slice(last, m.index), el('span', cls, m[0]));
+      last = m.index + m[0].length;
+    }
+    out.append(text.slice(last) + '\n');
+    $('paint').replaceChildren(out);
+    var numbers = document.createDocumentFragment();
+    for (var i = 1, n = text.split('\n').length; i <= n; i++) numbers.append(i === badLine ? el('span', 'bad', i) : String(i), '\n');
+    $('gutter').style.whiteSpace = 'pre';
+    $('gutter').replaceChildren(numbers);
+    scroll();
+  }
+  function scroll() {
+    $('paint').style.transform = 'translate(' + -code.scrollLeft + 'px,' + -code.scrollTop + 'px)';
+    $('gutter').style.transform = 'translateY(' + -code.scrollTop + 'px)';
+    // Keep scrolled text out of the line numbers.
+    $('paint').style.clipPath = 'inset(0 0 0 ' + code.scrollLeft + 'px)';
+  }
+  // Through the browser's own editing, so that Ctrl+Z also undoes these changes.
+  function insert(text) { code.focus(); if (!document.execCommand('insertText', false, text)) { code.setRangeText(text, code.selectionStart, code.selectionEnd, 'end'); changed(); } }
+  function replaceAll(text, line) {
+    var top = code.scrollTop;
+    code.focus(); code.select(); insert(text);
+    if (line) {
+      var at = text.split('\n').slice(0, line).join('\n').length;
+      code.setSelectionRange(at, at);
+      code.scrollTop = Math.max(0, Math.min(top, (line - 3) * 20));
+      if ((line + 3) * 20 > code.scrollTop + code.clientHeight) code.scrollTop = (line + 3) * 20 - code.clientHeight;
+    }
+  }
+  code.addEventListener('scroll', scroll);
+  code.addEventListener('input', changed);
+  code.addEventListener('keydown', function (e) {
+    var start = code.selectionStart, end = code.selectionEnd, text = code.value, from = text.lastIndexOf('\n', start - 1) + 1;
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      var before = text.slice(from, start);
+      insert('\n' + before.match(/^ */)[0] + (/[:([{]\s*$/.test(before) ? '    ' : ''));
+    } else if (e.key === 'Tab') {
+      // Esc first, then Tab, leaves the editor.
+      e.preventDefault();
+      if (start === end && !e.shiftKey) return insert(' '.repeat(4 - (start - from) % 4));
+      var to = text.indexOf('\n', Math.max(start, end - 1)); if (to < 0) to = text.length;
+      var block = text.slice(from, to).replace(e.shiftKey ? /^ {1,4}/gm : /^(?=.)/gm, e.shiftKey ? '' : '    ');
+      code.setSelectionRange(from, to); insert(block);
+      code.setSelectionRange(from, from + block.length);
+    } else if (e.key === 'Escape') { $('examples').focus(); }
+  });
+
+  // ------------------------------------------------------------ run
+  var timer = null, busy = false, again = false, page = null, frame = null;
+  function changed() { paint(); store('-code', code.value); clearTimeout(timer); timer = setTimeout(run, 350); }
+  function status(text) { $('status').textContent = text; }
+  function message(text, isError) { $('message').textContent = text || ''; $('message').className = isError ? 'error' : ''; }
+  function run() {
+    if (busy) { again = true; return; }
+    busy = true; status('Drawing…');
+    var began = performance.now();
+    post('/run', { code: code.value }).then(function (r) {
+      badLine = r.line || null;
+      paint();
+      if (r.error) {
+        // The last good diagram stays visible.
+        message((r.line ? 'Line ' + r.line + ': ' : '') + r.error + (r.output ? '\n\n' + r.output : ''), true);
+        status('Check the code');
+        return;
+      }
+      message(r.output, false);
+      status('Drawn in ' + Math.round(performance.now() - began) + ' ms');
+      show(r.html);
+    }).catch(function () {
+      message('The playground is not running any more. Start it again with: python -m d3blocks.architecture.playground', true);
+      status('Not connected');
+    }).then(function () { busy = false; if (again) { again = false; run(); } });
+  }
+  // Swap when the new diagram has been laid out, which avoids flicker while typing.
+  function show(html) {
+    page = html;
+    var next = el('iframe');
+    next.title = 'Diagram';
+    next.style.visibility = 'hidden';
+    // The toolbar of the playground takes the place of the panels, which leaves the room to the diagram.
+    next.srcdoc = html.replace('</head>', '<style>.top-panel, .stats-panel { display: none !important; }</style></head>');
+    next.addEventListener('load', function () {
+      var chart = next.contentWindow.__d3blocks_chart;
+      Promise.resolve(chart && chart.ready).then(function () {
+        if (page !== html) { next.remove(); return; }
+        next.style.visibility = '';
+        Array.from($('view').children).forEach(function (f) { if (f !== next) f.remove(); });
+        frame = next;
+        $('positions').disabled = !chart; $('download').disabled = false;
+        tools();
+      });
+    });
+    $('view').append(next);
+  }
+
+  function target(button) { return frame && frame.contentDocument.getElementById(button.getAttribute('data-press')); }
+  function tools() { document.querySelectorAll('[data-press]').forEach(function (b) { b.disabled = !target(b); }); }
+  document.querySelectorAll('[data-press]').forEach(function (b) { b.addEventListener('click', function () { target(b).click(); }); });
+  tools();
+
+  // ------------------------------------------------------------ blocks
+  var blocks = [], open = { 'Built-in': true, Boundaries: true };
+  function item(b) {
+    var e = el('button', 'item'), parts = b.name.split('.'), name = parts.pop();
+    e.type = 'button'; e.title = 'Add ' + b.name;
+    if (b.kind === 'vendor') { var img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = '/icon/' + b.name; e.append(img); }
+    else {
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.style.background = b.color; svg.innerHTML = b.glyph; e.append(svg);
+    }
+    e.append(el('b', '', name));
+    if (parts.length) e.append(el('small', '', parts.join('.')));
+    e.addEventListener('click', function () {
+      var line = code.value.slice(0, code.selectionStart).split('\n').length;
+      post('/add', { code: code.value, block: b.name, line: line }).then(function (r) { if (r.error) message(r.error, true); else replaceAll(r.code, r.line); });
+    });
+    return e;
+  }
+  function list() {
+    var q = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean), out = document.createDocumentFragment();
+    if (q.length) {
+      var hits = blocks.filter(function (b) { var n = b.name.toLowerCase(); return q.every(function (w) { return n.indexOf(w) >= 0; }); });
+      function rank(b) { var n = b.name.split('.').pop().toLowerCase(), w = q[q.length - 1]; return (n === w ? 0 : n.indexOf(w) === 0 ? 1 : n.indexOf(w) > 0 ? 2 : 3) + (b.kind === 'vendor' ? 0.5 : 0); }
+      hits.sort(function (a, b) { return rank(a) - rank(b) || a.name.length - b.name.length; });
+      hits.slice(0, 150).forEach(function (b) { out.append(item(b)); });
+      if (!hits.length) out.append(el('div', 'note', 'No blocks found.'));
+      if (hits.length > 150) out.append(el('div', 'note', (hits.length - 150) + ' more: type more letters.'));
+    } else {
+      var groups = new Map();
+      blocks.forEach(function (b) { if (!groups.has(b.group)) groups.set(b.group, []); groups.get(b.group).push(b); });
+      groups.forEach(function (members, name) {
+        var head = el('button', 'group', (open[name] ? '▾ ' : '▸ ') + name);
+        head.type = 'button'; head.setAttribute('aria-expanded', !!open[name]);
+        head.append(el('span', '', members.length));
+        head.addEventListener('click', function () { open[name] = !open[name]; list(); });
+        out.append(head);
+        if (open[name]) members.forEach(function (b) { out.append(item(b)); });
+      });
+      if (blocks.length && !blocks.some(function (b) { return b.kind === 'vendor'; })) out.append(el('div', 'note', 'For AWS, Azure, Kubernetes and more: pip install diagrams'));
+    }
+    $('list').replaceChildren(out);
+  }
+  $('search').addEventListener('input', list);
+  $('search').addEventListener('keydown', function (e) { if (e.key === 'Enter') { var first = $('list').querySelector('.item'); if (first) first.click(); } });
+
+  // ------------------------------------------------------------ toolbar
+  $('positions').addEventListener('click', function () {
+    if (!frame) return;
+    post('/positions', { code: code.value, positions: frame.contentWindow.__d3blocks_chart.positions() }).then(function (r) {
+      if (r.error) message(r.error, true); else replaceAll(r.code);
+    });
+  });
+  $('copy').addEventListener('click', function () {
+    navigator.clipboard.writeText(code.value).then(function () { status('Copied'); }, function () { code.select(); status('Press Ctrl+C'); });
+  });
+  $('download').addEventListener('click', function () {
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+    a.download = 'architecture.html'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  function theme(dark) { document.documentElement.classList.toggle('dark', dark); }
+  theme(store('-theme') ? store('-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  $('theme').addEventListener('click', function () { var dark = !document.documentElement.classList.contains('dark'); theme(dark); store('-theme', dark ? 'dark' : 'light'); });
+
+  function resize(x) { document.querySelector('main').style.setProperty('--code', Math.max(280, Math.min(x, innerWidth - 236 - 260)) + 'px'); }
+  $('split').addEventListener('pointerdown', function (e) {
+    $('split').setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+    $('split').onpointermove = function (m) { resize(m.clientX - 236); };
+    $('split').onpointerup = $('split').onpointercancel = function () { $('split').onpointermove = null; document.body.classList.remove('resizing'); };
+  });
+  $('split').addEventListener('keydown', function (e) {
+    var w = $('editor-pane').getBoundingClientRect().width;
+    if (e.key === 'ArrowLeft') resize(w - 30); if (e.key === 'ArrowRight') resize(w + 30);
+  });
+
+  // ------------------------------------------------------------ start
+  fetch('/blocks').then(function (r) { return r.json(); }).then(function (b) { blocks = b; list(); });
+  fetch('/examples').then(function (r) { return r.json(); }).then(function (examples) {
+    examples.forEach(function (x, i) { var o = el('option', '', x.name); o.value = i; $('examples').append(o); });
+    // Replacing the code can be undone with Ctrl+Z.
+    $('examples').addEventListener('change', function () { if (this.value !== '') { replaceAll(examples[this.value].code); code.setSelectionRange(0, 0); code.scrollTop = 0; } this.value = ''; });
+    code.value = store('-code') || examples[0].code;
+    code.setSelectionRange(code.value.length, code.value.length);
+    paint(); run();
+  });
+})();
+</script>
+</body>
+</html>
