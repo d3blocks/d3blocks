@@ -90,7 +90,6 @@ aside > div:first-child { padding: 10px; }
     <div id="tools" role="toolbar" aria-label="Diagram">
       <button type="button" data-press="walkButton">▶ Play flow</button>
       <button type="button" data-press="fitButton">Fit</button>
-      <button type="button" data-press="themeBtn">Dark / light</button>
       <span class="grow"></span>
       <button type="button" data-press="saveSvgButton">SVG</button>
       <button type="button" data-press="savePngButton">PNG</button>
@@ -280,7 +279,12 @@ aside > div:first-child { padding: 10px; }
     var a = el('a'); a.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
     a.download = 'architecture.html'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
-  function theme(dark) { document.documentElement.classList.toggle('dark', dark); }
+  // The diagram follows; dark_mode in the code applies again when it is redrawn.
+  function theme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    var body = frame && frame.contentDocument.body;
+    if (body && body.classList.contains('light') === dark) frame.contentDocument.getElementById('themeBtn').click();
+  }
   theme(store('-theme') ? store('-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   $('theme').addEventListener('click', function () { var dark = !document.documentElement.classList.contains('dark'); theme(dark); store('-theme', dark ? 'dark' : 'light'); });
 

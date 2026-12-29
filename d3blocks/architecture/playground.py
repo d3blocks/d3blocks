@@ -41,7 +41,7 @@ MAX_BODY = 2_000_000
 
 STARTER = """from d3blocks.architecture.blocks import Cloud, Database, Diagram, Edge, Service, User
 
-with Diagram("My architecture"):
+with Diagram("My architecture", dark_mode="auto"):
     user = User("Customer")
     with Cloud("Production"):
         api = Service("API", tech="Python")
@@ -406,9 +406,12 @@ def load_examples():
         name = path.stem.replace("architecture_", "").replace("_", " ")
         out.append(
             {
-                "name": {"aws": "AWS", "rag": "RAG", "openstack": "OpenStack"}.get(
-                    name, name.capitalize()
-                ),
+                "name": {
+                    "aws": "AWS",
+                    "rag": "RAG",
+                    "openstack": "OpenStack",
+                    "onprem": "On-prem",
+                }.get(name, name.capitalize()),
                 "code": code,
             }
         )

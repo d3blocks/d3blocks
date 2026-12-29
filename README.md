@@ -69,6 +69,7 @@ The [documentation pages](https://d3blocks.github.io/d3blocks/) contain detailed
 |  17 | [Flowgraph](https://d3blocks.github.io/d3blocks/Flowgraph.html)         | ``` d3.flowgraph()  ```      | [Dagre](https://github.com/dagrejs/dagre) |
 |  18 | [Sequence](https://d3blocks.github.io/d3blocks/Sequence.html)           | ``` d3.sequence()  ```       | [Mermaid sequenceDiagram](https://mermaid.js.org/syntax/sequenceDiagram.html) |
 |  19 | [ERD](https://d3blocks.github.io/d3blocks/ERD.html)                     | ``` d3.erd()  ```            | [Mermaid erDiagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) |
+|  20 | [Architecture](https://d3blocks.github.io/d3blocks/Architecture.html)   | ``` d3.architecture()  ```   | [ELK](https://github.com/kieler/elkjs) |
 
 -------------------------------------------------------------------------
 
