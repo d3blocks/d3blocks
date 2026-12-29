@@ -3470,7 +3470,7 @@ class D3Blocks():
             Boundaries, as {name: {...}}.
                 * 'label': text in the header (default: the name).
                 * 'type': 'cloud', 'region', 'zone', 'vpc', 'public_subnet', 'private_subnet' (or 'subnet'), 'cluster',
-                  'security', 'onprem' or 'system' (default).
+                  'security', 'onprem', 'dmz', 'vlan', 'rack' or 'system' (default).
                 * 'parent': boundary that contains this one.
                 * 'color': overrides the colour of the type.
         positions : dict or str, (default: None)

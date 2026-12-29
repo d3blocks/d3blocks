@@ -285,10 +285,12 @@ class Block(_Connectable):
         self.diagram = _current(type(self).__name__)
         label = type(self).__name__ if label is None else str(label)
         self.name = self.diagram._unique(str(name or label))
+        if tech is None and self.tech != label:
+            tech = self.tech
         parents = self.diagram._parents
         self.diagram.nodes[self.name] = {
             "label": label,
-            "tech": self.tech if tech is None else tech,
+            "tech": tech,
             "icon": str(icon or self.icon),
             "group": parents[-1] if parents else None,
             **attributes,
@@ -372,6 +374,7 @@ ComputeCluster = _block("ComputeCluster", "cluster")
 Function = _block("Function", "function")
 Worker = _block("Worker", "worker")
 Service = _block("Service", "service")
+VirtualMachine = _block("VirtualMachine", "vm")
 # Data
 Database = _block("Database", "database")
 Cache = _block("Cache", "cache")
@@ -383,12 +386,16 @@ ML = _block("ML", "ml")
 Storage = _block("Storage", "storage")
 File = _block("File", "file")
 Disk = _block("Disk", "disk")
+SAN = _block("SAN", "san")
+Backup = _block("Backup", "backup")
 # Network
 Gateway = _block("Gateway", "gateway")
 LoadBalancer = _block("LoadBalancer", "loadbalancer")
 CDN = _block("CDN", "cdn")
 DNS = _block("DNS", "dns")
 Router = _block("Router", "router")
+Switch = _block("Switch", "switch")
+VPN = _block("VPN", "vpn")
 # Security
 Firewall = _block("Firewall", "firewall")
 Identity = _block("Identity", "identity")
@@ -410,6 +417,7 @@ Repository = _block("Repository", "repository")
 User = _block("User", "user")
 Users = _block("Users", "users")
 Browser = _block("Browser", "browser")
+Workstation = _block("Workstation", "workstation")
 Mobile = _block("Mobile", "mobile")
 External = _block("External", "external")
 
@@ -423,6 +431,9 @@ PrivateSubnet = _boundary("PrivateSubnet", "private_subnet")
 Cluster = _boundary("Cluster", "cluster")
 SecurityZone = _boundary("SecurityZone", "security")
 OnPremises = _boundary("OnPremises", "onprem")
+DMZ = _boundary("DMZ", "dmz")
+VLAN = _boundary("VLAN", "vlan")
+Rack = _boundary("Rack", "rack")
 System = _boundary("System", "system")
 
 

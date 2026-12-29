@@ -50,6 +50,10 @@ ICONS = {
         "compute",
         '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9.5h16M7 7.3h.01M9.5 7.3h.01M9 12.5l-2 2 2 2M15 12.5l2 2-2 2"/>',
     ),
+    "vm": (
+        "compute",
+        '<rect x="3.5" y="4" width="17" height="12" rx="1.5"/><path d="M12 6.500l3.500 1.800v3.400L12 13.500l-3.500-1.800V8.300z"/><path d="M8.500 8.300l3.500 1.800 3.500-1.800M12 10.100v3.400M8 20h8M12 16v4"/>',
+    ),
     # Data
     "database": (
         "data",
@@ -85,6 +89,14 @@ ICONS = {
         "storage",
         '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="10.500" r="3.500"/><path d="M7.500 17h.01M11 17h5.500"/>',
     ),
+    "san": (
+        "storage",
+        '<rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M3.500 9.300h17M3.500 14.700h17M7 6.700h6M7 12h6M7 17.300h6M17 6.700h.01M17 12h.01M17 17.300h.01"/>',
+    ),
+    "backup": (
+        "storage",
+        '<path d="M4.500 12a7.500 7.500 0 107.500-7.500c-2.600 0-4.800 1.200-6.200 3.200"/><path d="M5.500 3.500v4.500H10M12 8v4.300l3 1.700"/>',
+    ),
     # Network
     "gateway": (
         "network",
@@ -105,6 +117,14 @@ ICONS = {
     "router": (
         "network",
         '<circle cx="12" cy="12" r="8.500"/><path d="M7 10h7M12 8l2 2-2 2M17 14.500h-7M12 12.500l-2 2 2 2"/>',
+    ),
+    "switch": (
+        "network",
+        '<rect x="2.500" y="8" width="19" height="8.500" rx="1.500"/><path d="M6 13v.01M9 13v.01M12 13v.01M15 13v.01M18 13v.01M6 10.700h3"/><path d="M7 5h10M15 3l2 2-2 2M17 19.500H7M9 17.700l-2 1.800 2 1.800"/>',
+    ),
+    "vpn": (
+        "network",
+        '<path d="M2.500 9.500h6M2.500 14.500h6M15.500 9.500h6M15.500 14.500h6"/><rect x="8.500" y="10.500" width="7" height="6" rx="1"/><path d="M10 10.500V9a2 2 0 014 0v1.500"/>',
     ),
     # Security
     "firewall": (
@@ -175,6 +195,10 @@ ICONS = {
         "client",
         '<rect x="3" y="4.500" width="18" height="15" rx="2"/><path d="M3 9h18M6 6.800h.01M8.500 6.800h.01"/>',
     ),
+    "workstation": (
+        "client",
+        '<rect x="3" y="4.500" width="13" height="10" rx="1.500"/><path d="M9.500 14.500V18M6.500 18h6"/><rect x="18" y="4.500" width="3.500" height="13.500" rx="1"/><path d="M19.700 7.500h.01"/>',
+    ),
     "mobile": (
         "client",
         '<rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/>',
@@ -239,6 +263,24 @@ BOUNDARIES = {
         "dash": "",
         "fill": 0.05,
         "glyph": ICONS["external"][1],
+    },
+    "dmz": {
+        "color": "#d9822b",
+        "dash": "6 4",
+        "fill": 0.06,
+        "glyph": ICONS["firewall"][1],
+    },
+    "vlan": {
+        "color": "#3f7fd0",
+        "dash": "",
+        "fill": 0.06,
+        "glyph": ICONS["switch"][1],
+    },
+    "rack": {
+        "color": "#5d6b80",
+        "dash": "",
+        "fill": 0.08,
+        "glyph": ICONS["server"][1],
     },
     "system": {
         "color": "#7a8699",
