@@ -30,7 +30,7 @@ with Diagram(
     subtitle="Data centre and Azure",
     support=None,
     dark_mode=False,
-    **output
+    **output,
 ):
     with OnPremises("Data centre"):
         employees = Users("Employees")

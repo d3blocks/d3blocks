@@ -19,6 +19,7 @@ Library     : d3blocks
 Github      : https://github.com/d3blocks/d3blocks
 License     : GPL3
 """
+
 import re
 from contextvars import ContextVar
 
@@ -26,11 +27,37 @@ import pandas as pd
 
 from .vendor import vendor_blocks, vendor_module
 
-EDGE_COLUMNS = ['source', 'target', 'label', 'protocol', 'step', 'kind', 'color', 'bidirectional']
-VENDORS = ('alibabacloud', 'aws', 'azure', 'digitalocean', 'elastic', 'firebase', 'gcp', 'generic', 'gis', 'ibm', 'k8s',
-           'oci', 'onprem', 'openstack', 'outscale', 'programming', 'saas')
+EDGE_COLUMNS = [
+    "source",
+    "target",
+    "label",
+    "protocol",
+    "step",
+    "kind",
+    "color",
+    "bidirectional",
+]
+VENDORS = (
+    "alibabacloud",
+    "aws",
+    "azure",
+    "digitalocean",
+    "elastic",
+    "firebase",
+    "gcp",
+    "generic",
+    "gis",
+    "ibm",
+    "k8s",
+    "oci",
+    "onprem",
+    "openstack",
+    "outscale",
+    "programming",
+    "saas",
+)
 
-_diagram = ContextVar('d3blocks_architecture_diagram', default=None)
+_diagram = ContextVar("d3blocks_architecture_diagram", default=None)
 
 
 # %% Diagram
@@ -59,9 +86,15 @@ class Diagram:
 
     """
 
-    def __init__(self, title='Architecture', filepath='', show=True, support='text', **options):
+    def __init__(
+        self, title="Architecture", filepath="", show=True, support="text", **options
+    ):
         self.title = title
-        self.filepath = (re.sub(r'\W+', '_', title).strip('_').lower() or 'architecture') + '.html' if filepath == '' else filepath
+        self.filepath = (
+            (re.sub(r"\W+", "_", title).strip("_").lower() or "architecture") + ".html"
+            if filepath == ""
+            else filepath
+        )
         self.show = show
         self.support = support
         self.options = options
@@ -86,10 +119,19 @@ class Diagram:
     def render(self):
         """Draw the diagram and return the HTML."""
         from ..d3blocks import D3Blocks
+
         df, nodes, groups = self.tables()
         self.d3 = D3Blocks(frame=False, support=self.support)
-        self.html = self.d3.architecture(df, nodes=nodes, groups=groups, title=self.title, filepath=self.filepath,
-                                         showfig=self.show, return_html=True, **self.options)
+        self.html = self.d3.architecture(
+            df,
+            nodes=nodes,
+            groups=groups,
+            title=self.title,
+            filepath=self.filepath,
+            showfig=self.show,
+            return_html=True,
+            **self.options,
+        )
         return self.html
 
     def _unique(self, name):
@@ -97,7 +139,7 @@ class Diagram:
         candidate, i = name, 1
         while candidate in self.nodes or candidate in self.groups:
             i += 1
-            candidate = '%s %d' % (name, i)
+            candidate = "%s %d" % (name, i)
         return candidate
 
 
@@ -117,13 +159,20 @@ def _connect(sources, targets, edge=None):
     sources, targets = _as_list(sources), _as_list(targets)
     for end in sources + targets:
         if not isinstance(end, _Connectable):
-            raise TypeError('Only blocks and boundaries can be connected; got %r.' % (end,))
+            raise TypeError(
+                "Only blocks and boundaries can be connected; got %r." % (end,)
+            )
     attributes = edge.attributes if edge is not None else {}
     for source in sources:
         for target in targets:
             if source.diagram is not target.diagram:
-                raise ValueError('[%s] and [%s] are in different diagrams.' % (source.name, target.name))
-            source.diagram.edges.append({'source': source.name, 'target': target.name, **attributes})
+                raise ValueError(
+                    "[%s] and [%s] are in different diagrams."
+                    % (source.name, target.name)
+                )
+            source.diagram.edges.append(
+                {"source": source.name, "target": target.name, **attributes}
+            )
 
 
 class _Connectable:
@@ -162,9 +211,23 @@ class Edge:
 
     """
 
-    def __init__(self, label=None, protocol=None, step=None, kind='sync', color=None, bidirectional=False):
-        self.attributes = {'label': label, 'protocol': protocol, 'step': step, 'kind': kind, 'color': color,
-                           'bidirectional': bidirectional}
+    def __init__(
+        self,
+        label=None,
+        protocol=None,
+        step=None,
+        kind="sync",
+        color=None,
+        bidirectional=False,
+    ):
+        self.attributes = {
+            "label": label,
+            "protocol": protocol,
+            "step": step,
+            "kind": kind,
+            "color": color,
+            "bidirectional": bidirectional,
+        }
         self._start, self._forward = None, True
 
     def _bind(self, start, forward):
@@ -175,8 +238,12 @@ class Edge:
 
     def _finish(self, other, forward):
         if self._start is None or self._forward is not forward:
-            raise TypeError('Write a connection as "a >> Edge(...) >> b" or "a << Edge(...) << b".')
-        _connect(*((self._start, other) if forward else (other, self._start)), edge=self)
+            raise TypeError(
+                'Write a connection as "a >> Edge(...) >> b" or "a << Edge(...) << b".'
+            )
+        _connect(
+            *((self._start, other) if forward else (other, self._start)), edge=self
+        )
         return other
 
     def __rshift__(self, other):
@@ -211,7 +278,7 @@ class Block(_Connectable):
 
     """
 
-    icon = 'generic'
+    icon = "generic"
     tech = None
 
     def __init__(self, label=None, tech=None, icon=None, name=None, **attributes):
@@ -220,11 +287,15 @@ class Block(_Connectable):
         self.name = self.diagram._unique(str(name or label))
         parents = self.diagram._parents
         self.diagram.nodes[self.name] = {
-            'label': label, 'tech': self.tech if tech is None else tech, 'icon': str(icon or self.icon),
-            'group': parents[-1] if parents else None, **attributes}
+            "label": label,
+            "tech": self.tech if tech is None else tech,
+            "icon": str(icon or self.icon),
+            "group": parents[-1] if parents else None,
+            **attributes,
+        }
 
     def __repr__(self):
-        return '<%s %s>' % (type(self).__name__, self.name)
+        return "<%s %s>" % (type(self).__name__, self.name)
 
 
 class Boundary(_Connectable):
@@ -243,7 +314,7 @@ class Boundary(_Connectable):
 
     """
 
-    type = 'system'
+    type = "system"
 
     def __init__(self, label=None, type=None, color=None, name=None):
         class_name = self.__class__.__name__
@@ -251,8 +322,12 @@ class Boundary(_Connectable):
         label = class_name if label is None else str(label)
         self.name = self.diagram._unique(str(name or label))
         parents = self.diagram._parents
-        self.diagram.groups[self.name] = {'label': label, 'type': type or self.type, 'color': color,
-                                          'parent': parents[-1] if parents else None}
+        self.diagram.groups[self.name] = {
+            "label": label,
+            "type": type or self.type,
+            "color": color,
+            "parent": parents[-1] if parents else None,
+        }
 
     def __enter__(self):
         self.diagram._parents.append(self.name)
@@ -262,76 +337,93 @@ class Boundary(_Connectable):
         self.diagram._parents.pop()
 
     def __repr__(self):
-        return '<%s %s>' % (self.__class__.__name__, self.name)
+        return "<%s %s>" % (self.__class__.__name__, self.name)
 
 
 def _block(name, icon, tech=None):
-    return type(name, (Block,), {'icon': icon, 'tech': tech, '__module__': __name__, '__doc__': 'Block with the icon %r.' % icon})
+    return type(
+        name,
+        (Block,),
+        {
+            "icon": icon,
+            "tech": tech,
+            "__module__": __name__,
+            "__doc__": "Block with the icon %r." % icon,
+        },
+    )
 
 
 def _boundary(name, kind):
-    return type(name, (Boundary,), {'type': kind, '__module__': __name__, '__doc__': 'Boundary of type %r.' % kind})
+    return type(
+        name,
+        (Boundary,),
+        {
+            "type": kind,
+            "__module__": __name__,
+            "__doc__": "Boundary of type %r." % kind,
+        },
+    )
 
 
 # Compute
-Server = _block('Server', 'server')
-Container = _block('Container', 'container')
-ComputeCluster = _block('ComputeCluster', 'cluster')
-Function = _block('Function', 'function')
-Worker = _block('Worker', 'worker')
-Service = _block('Service', 'service')
+Server = _block("Server", "server")
+Container = _block("Container", "container")
+ComputeCluster = _block("ComputeCluster", "cluster")
+Function = _block("Function", "function")
+Worker = _block("Worker", "worker")
+Service = _block("Service", "service")
 # Data
-Database = _block('Database', 'database')
-Cache = _block('Cache', 'cache')
-Warehouse = _block('Warehouse', 'warehouse')
-Search = _block('Search', 'search')
-Analytics = _block('Analytics', 'analytics')
-ML = _block('ML', 'ml')
+Database = _block("Database", "database")
+Cache = _block("Cache", "cache")
+Warehouse = _block("Warehouse", "warehouse")
+Search = _block("Search", "search")
+Analytics = _block("Analytics", "analytics")
+ML = _block("ML", "ml")
 # Storage
-Storage = _block('Storage', 'storage')
-File = _block('File', 'file')
-Disk = _block('Disk', 'disk')
+Storage = _block("Storage", "storage")
+File = _block("File", "file")
+Disk = _block("Disk", "disk")
 # Network
-Gateway = _block('Gateway', 'gateway')
-LoadBalancer = _block('LoadBalancer', 'loadbalancer')
-CDN = _block('CDN', 'cdn')
-DNS = _block('DNS', 'dns')
-Router = _block('Router', 'router')
+Gateway = _block("Gateway", "gateway")
+LoadBalancer = _block("LoadBalancer", "loadbalancer")
+CDN = _block("CDN", "cdn")
+DNS = _block("DNS", "dns")
+Router = _block("Router", "router")
 # Security
-Firewall = _block('Firewall', 'firewall')
-Identity = _block('Identity', 'identity')
-Secret = _block('Secret', 'secret')
-Key = _block('Key', 'key')
+Firewall = _block("Firewall", "firewall")
+Identity = _block("Identity", "identity")
+Secret = _block("Secret", "secret")
+Key = _block("Key", "key")
 # Integration
-Queue = _block('Queue', 'queue')
-EventBus = _block('EventBus', 'eventbus')
-Stream = _block('Stream', 'stream')
-Notification = _block('Notification', 'notification')
-Email = _block('Email', 'email')
-Scheduler = _block('Scheduler', 'scheduler')
+Queue = _block("Queue", "queue")
+EventBus = _block("EventBus", "eventbus")
+Stream = _block("Stream", "stream")
+Notification = _block("Notification", "notification")
+Email = _block("Email", "email")
+Scheduler = _block("Scheduler", "scheduler")
 # Operations
-Monitoring = _block('Monitoring', 'monitoring')
-Logs = _block('Logs', 'logs')
-Pipeline = _block('Pipeline', 'pipeline')
-Repository = _block('Repository', 'repository')
+Monitoring = _block("Monitoring", "monitoring")
+Logs = _block("Logs", "logs")
+Pipeline = _block("Pipeline", "pipeline")
+Repository = _block("Repository", "repository")
 # Clients
-User = _block('User', 'user')
-Users = _block('Users', 'users')
-Browser = _block('Browser', 'browser')
-Mobile = _block('Mobile', 'mobile')
-External = _block('External', 'external')
+User = _block("User", "user")
+Users = _block("Users", "users")
+Browser = _block("Browser", "browser")
+Mobile = _block("Mobile", "mobile")
+External = _block("External", "external")
 
 # Boundaries
-Cloud = _boundary('Cloud', 'cloud')
-Region = _boundary('Region', 'region')
-Zone = _boundary('Zone', 'zone')
-VPC = _boundary('VPC', 'vpc')
-PublicSubnet = _boundary('PublicSubnet', 'public_subnet')
-PrivateSubnet = _boundary('PrivateSubnet', 'private_subnet')
-Cluster = _boundary('Cluster', 'cluster')
-SecurityZone = _boundary('SecurityZone', 'security')
-OnPremises = _boundary('OnPremises', 'onprem')
-System = _boundary('System', 'system')
+Cloud = _boundary("Cloud", "cloud")
+Region = _boundary("Region", "region")
+Zone = _boundary("Zone", "zone")
+VPC = _boundary("VPC", "vpc")
+PublicSubnet = _boundary("PublicSubnet", "public_subnet")
+PrivateSubnet = _boundary("PrivateSubnet", "private_subnet")
+Cluster = _boundary("Cluster", "cluster")
+SecurityZone = _boundary("SecurityZone", "security")
+OnPremises = _boundary("OnPremises", "onprem")
+System = _boundary("System", "system")
 
 
 # %% Vendor blocks
@@ -342,37 +434,46 @@ class _Vendor:
         self._path = path
 
     def __getattr__(self, name):
-        if name.startswith('_'):
+        if name.startswith("_"):
             raise AttributeError(name)
-        full = '%s.%s' % (self._path, name)
-        if '.' in self._path:
+        full = "%s.%s" % (self._path, name)
+        if "." in self._path:
             if name not in vendor_blocks(self._path):
-                raise AttributeError('[%s] has no block [%s]; see dir(%s).' % (self._path, name, self._path))
+                raise AttributeError(
+                    "[%s] has no block [%s]; see dir(%s)."
+                    % (self._path, name, self._path)
+                )
             value = _block(name, full, tech=name)
         else:
             try:
                 vendor_module(full)
             except ModuleNotFoundError as error:
-                raise AttributeError('[%s] has no category [%s]; see dir(%s).' % (self._path, name, self._path)) from error
+                raise AttributeError(
+                    "[%s] has no category [%s]; see dir(%s)."
+                    % (self._path, name, self._path)
+                ) from error
             value = _Vendor(full)
         setattr(self, name, value)
         return value
 
     def __dir__(self):
-        if '.' in self._path:
+        if "." in self._path:
             return sorted(vendor_blocks(self._path))
         import pkgutil
-        return sorted(m.name for m in pkgutil.iter_modules(vendor_module(self._path).__path__))
+
+        return sorted(
+            m.name for m in pkgutil.iter_modules(vendor_module(self._path).__path__)
+        )
 
     def __repr__(self):
-        return '<vendor blocks %s>' % self._path
+        return "<vendor blocks %s>" % self._path
 
 
 def __getattr__(name):
     if name in VENDORS:
         value = globals()[name] = _Vendor(name)
         return value
-    raise AttributeError('module %r has no attribute %r' % (__name__, name))
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
 
 
 def __dir__():

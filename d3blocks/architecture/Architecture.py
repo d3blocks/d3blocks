@@ -10,6 +10,7 @@ Library     : d3blocks
 Github      : https://github.com/d3blocks/d3blocks
 License     : GPL3
 """
+
 import base64
 import json
 import math
@@ -43,45 +44,51 @@ except ImportError:
     )
 
 
-DIRECTIONS = ('LR', 'TB', 'RL', 'BT')
-IMAGE_TYPES = {'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
-               '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif'}
-NODE_KEYS = ('name', 'label', 'tech', 'icon', 'group', 'color', 'tooltip', 'row', 'col')
-GROUP_KEYS = ('label', 'type', 'parent', 'color')
+DIRECTIONS = ("LR", "TB", "RL", "BT")
+IMAGE_TYPES = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+NODE_KEYS = ("name", "label", "tech", "icon", "group", "color", "tooltip", "row", "col")
+GROUP_KEYS = ("label", "type", "parent", "color")
 # Shorthand for the two subnet flavours.
-BOUNDARY_ALIASES = {'subnet': 'private_subnet'}
+BOUNDARY_ALIASES = {"subnet": "private_subnet"}
 
 
 # %% Set configuration properties
 def set_config(config={}, font={}, **kwargs):
     """Set the default configuration setting."""
-    logger = kwargs.get('logger', None)
-    config['chart'] = 'architecture'
-    config['title'] = kwargs.get('title', 'Architecture - D3blocks')
-    config['subtitle'] = kwargs.get('subtitle', None)
-    config['filepath'] = set_path(kwargs.get('filepath', 'architecture.html'), logger)
-    config['figsize'] = kwargs.get('figsize', [None, None])
-    config['showfig'] = kwargs.get('showfig', True)
-    config['overwrite'] = kwargs.get('overwrite', True)
-    config['notebook'] = kwargs.get('notebook', False)
-    config['reset_properties'] = kwargs.get('reset_properties', True)
-    config['font'] = {**{'size': 13}, **font}
-    config['groups'] = kwargs.get('groups', None)
-    config['positions'] = kwargs.get('positions', None)
-    config['direction'] = _check_direction(kwargs.get('direction', 'LR'), logger)
-    config['icon_size'] = kwargs.get('icon_size', 56)
-    config['snap'] = kwargs.get('snap', True)
-    config['show_edge_labels'] = kwargs.get('show_edge_labels', True)
-    config['show_groups'] = kwargs.get('show_groups', True)
-    config['show_title'] = kwargs.get('show_title', True)
-    config['show_legend'] = kwargs.get('show_legend', True)
-    config['animate'] = kwargs.get('animate', True)
+    logger = kwargs.get("logger", None)
+    config["chart"] = "architecture"
+    config["title"] = kwargs.get("title", "Architecture - D3blocks")
+    config["subtitle"] = kwargs.get("subtitle", None)
+    config["filepath"] = set_path(kwargs.get("filepath", "architecture.html"), logger)
+    config["figsize"] = kwargs.get("figsize", [None, None])
+    config["showfig"] = kwargs.get("showfig", True)
+    config["overwrite"] = kwargs.get("overwrite", True)
+    config["notebook"] = kwargs.get("notebook", False)
+    config["reset_properties"] = kwargs.get("reset_properties", True)
+    config["font"] = {**{"size": 13}, **font}
+    config["groups"] = kwargs.get("groups", None)
+    config["positions"] = kwargs.get("positions", None)
+    config["direction"] = _check_direction(kwargs.get("direction", "LR"), logger)
+    config["icon_size"] = kwargs.get("icon_size", 56)
+    config["snap"] = kwargs.get("snap", True)
+    config["show_edge_labels"] = kwargs.get("show_edge_labels", True)
+    config["show_groups"] = kwargs.get("show_groups", True)
+    config["show_title"] = kwargs.get("show_title", True)
+    config["show_legend"] = kwargs.get("show_legend", True)
+    config["animate"] = kwargs.get("animate", True)
     # GUI
-    config['color_background'] = kwargs.get('color_background', None)
-    config['dark_mode'] = check_dark_mode(kwargs.get('dark_mode', True))
-    config['save_button'] = kwargs.get('save_button', True)
-    config['show_side_panel'] = kwargs.get('show_side_panel', True)
-    config['show_top_panel'] = kwargs.get('show_top_panel', True)
+    config["color_background"] = kwargs.get("color_background", None)
+    config["dark_mode"] = check_dark_mode(kwargs.get("dark_mode", True))
+    config["save_button"] = kwargs.get("save_button", True)
+    config["show_side_panel"] = kwargs.get("show_side_panel", True)
+    config["show_top_panel"] = kwargs.get("show_top_panel", True)
     return config
 
 
@@ -105,16 +112,18 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
 
     """
     df = _check_edges(df)
-    attributes = _to_records(nodes, 'nodes')
-    boundaries = set(_to_records(groups, 'groups'))
+    attributes = _to_records(nodes, "nodes")
+    boundaries = set(_to_records(groups, "groups"))
     clash = sorted(boundaries & set(attributes))
     if clash:
-        raise ValueError('architecture: %s used as both a node and a group.' % clash)
+        raise ValueError("architecture: %s used as both a node and a group." % clash)
 
     names = list(attributes)
     # Boundaries that are only mentioned by a node or as a parent.
-    boundaries |= {str(a['group']) for a in attributes.values() if a.get('group') is not None}
-    for source, target in zip(df['source'], df['target']):
+    boundaries |= {
+        str(a["group"]) for a in attributes.values() if a.get("group") is not None
+    }
+    for source, target in zip(df["source"], df["target"]):
         names += [source, target]
 
     properties = {}
@@ -124,17 +133,20 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
         given = attributes.get(name, {})
         unknown = sorted(set(given) - set(NODE_KEYS))
         if unknown and logger is not None:
-            logger.warning('architecture: node [%s] has unknown attribute(s) %s; ignored.' % (name, unknown))
+            logger.warning(
+                "architecture: node [%s] has unknown attribute(s) %s; ignored."
+                % (name, unknown)
+            )
         properties[name] = {
-            'name': name,
-            'label': _text(given.get('label')) or name,
-            'tech': _text(given.get('tech')),
-            'icon': given.get('icon') or 'generic',
-            'group': None if given.get('group') is None else str(given['group']),
-            'color': given.get('color'),
-            'tooltip': _text(given.get('tooltip')),
-            'row': given.get('row'),
-            'col': given.get('col'),
+            "name": name,
+            "label": _text(given.get("label")) or name,
+            "tech": _text(given.get("tech")),
+            "icon": given.get("icon") or "generic",
+            "group": None if given.get("group") is None else str(given["group"]),
+            "color": given.get("color"),
+            "tooltip": _text(given.get("tooltip")),
+            "row": given.get("row"),
+            "col": given.get("col"),
         }
     return properties
 
@@ -151,14 +163,20 @@ def set_edge_properties(df=None, logger=None, **kwargs):
 
     """
     df = _check_edges(df)
-    out = df[['source', 'target']].copy()
-    for column in ('label', 'protocol', 'step', 'color'):
+    out = df[["source", "target"]].copy()
+    for column in ("label", "protocol", "step", "color"):
         values = df[column] if column in df.columns else [None] * len(df)
-        out[column] = pd.Series([_clean(v) for v in values], index=df.index, dtype=object)
-    kinds = df['kind'] if 'kind' in df.columns else ['sync'] * len(df)
-    out['kind'] = pd.Series([_clean(v) or 'sync' for v in kinds], index=df.index, dtype=object)
-    both = df['bidirectional'] if 'bidirectional' in df.columns else [False] * len(df)
-    out['bidirectional'] = pd.Series([bool(_clean(v)) for v in both], index=df.index, dtype=object)
+        out[column] = pd.Series(
+            [_clean(v) for v in values], index=df.index, dtype=object
+        )
+    kinds = df["kind"] if "kind" in df.columns else ["sync"] * len(df)
+    out["kind"] = pd.Series(
+        [_clean(v) or "sync" for v in kinds], index=df.index, dtype=object
+    )
+    both = df["bidirectional"] if "bidirectional" in df.columns else [False] * len(df)
+    out["bidirectional"] = pd.Series(
+        [bool(_clean(v)) for v in both], index=df.index, dtype=object
+    )
     return out
 
 
@@ -181,88 +199,115 @@ def show(df, **kwargs):
         The generated HTML.
 
     """
-    logger = kwargs.get('logger', None)
-    node_properties = _node_properties_to_dict(kwargs.get('node_properties'))
+    logger = kwargs.get("logger", None)
+    node_properties = _node_properties_to_dict(kwargs.get("node_properties"))
     config = update_config(kwargs, logger).copy()
     data = prepare_data(df, node_properties, config, logger=logger)
-    X = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
-    config['logo_base64'] = set_logo(filepath=config.get('logo'))
-    config['has_steps'] = any(e['step'] for e in data['edges'])
+    X = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    config["logo_base64"] = set_logo(filepath=config.get("logo"))
+    config["has_steps"] = any(e["step"] for e in data["edges"])
     return write_html(X, config, logger)
 
 
 def prepare_data(df, node_properties, config, logger=None):
     """Validate the current properties and build the payload of the chart."""
     df = set_edge_properties(df)
-    groups = _prepare_groups(config.get('groups'), node_properties, logger)
-    positions = _load_positions(config.get('positions'))
+    groups = _prepare_groups(config.get("groups"), node_properties, logger)
+    positions = _load_positions(config.get("positions"))
 
     icons, nodes = {}, []
     for name, given in node_properties.items():
-        key = str(given.get('icon') or 'generic')
+        key = str(given.get("icon") or "generic")
         if key not in icons:
             icons[key] = _resolve_icon(key, name)
-        nodes.append({
-            'name': name,
-            'label': _text(given.get('label')) or name,
-            'tech': _text(given.get('tech')),
-            'icon': key,
-            'group': given.get('group'),
-            'color': given.get('color') or icons[key].get('color'),
-            'tooltip': _text(given.get('tooltip')),
-            'row': _number(given.get('row'), 'row', name),
-            'col': _number(given.get('col'), 'col', name),
-            'pos': positions.get(name),
-        })
+        nodes.append(
+            {
+                "name": name,
+                "label": _text(given.get("label")) or name,
+                "tech": _text(given.get("tech")),
+                "icon": key,
+                "group": given.get("group"),
+                "color": given.get("color") or icons[key].get("color"),
+                "tooltip": _text(given.get("tooltip")),
+                "row": _number(given.get("row"), "row", name),
+                "col": _number(given.get("col"), "col", name),
+                "pos": positions.get(name),
+            }
+        )
 
-    placed = [n for n in nodes if n['row'] is not None and n['col'] is not None]
+    placed = [n for n in nodes if n["row"] is not None and n["col"] is not None]
     if placed and len(placed) < len(nodes):
         if logger is not None:
-            missing = [n['name'] for n in nodes if n not in placed]
-            logger.warning('architecture: row and col are only used when every node has both; missing for %s.' % missing)
+            missing = [n["name"] for n in nodes if n not in placed]
+            logger.warning(
+                "architecture: row and col are only used when every node has both; missing for %s."
+                % missing
+            )
         for n in nodes:
-            n['row'] = n['col'] = None
+            n["row"] = n["col"] = None
     cells = {}
     for n in nodes:
-        if n['row'] is not None:
-            other = cells.setdefault((n['row'], n['col']), n['name'])
-            if other != n['name']:
-                raise ValueError('architecture: nodes [%s] and [%s] share row %s, col %s.' % (other, n['name'], n['row'], n['col']))
+        if n["row"] is not None:
+            other = cells.setdefault((n["row"], n["col"]), n["name"])
+            if other != n["name"]:
+                raise ValueError(
+                    "architecture: nodes [%s] and [%s] share row %s, col %s."
+                    % (other, n["name"], n["row"], n["col"])
+                )
 
-    group_names = {g['name'] for g in groups}
+    group_names = {g["name"] for g in groups}
     clash = sorted(group_names & set(node_properties))
     if clash:
-        raise ValueError('architecture: %s used as both a node and a group.' % clash)
-    parents = {g['name']: g['parent'] for g in groups}
-    parents.update({n['name']: n['group'] for n in nodes})
+        raise ValueError("architecture: %s used as both a node and a group." % clash)
+    parents = {g["name"]: g["parent"] for g in groups}
+    parents.update({n["name"]: n["group"] for n in nodes})
     # A boundary can only be drawn (and connected) when it holds a node.
     filled = set()
     for n in nodes:
-        filled.update(_ancestors(n['name'], parents))
+        filled.update(_ancestors(n["name"], parents))
     edges = []
-    for row in df.to_dict(orient='records'):
-        for end in (row['source'], row['target']):
+    for row in df.to_dict(orient="records"):
+        for end in (row["source"], row["target"]):
             if end not in node_properties and end not in group_names:
-                raise ValueError('architecture: connection end [%s] is not a node or group.' % end)
+                raise ValueError(
+                    "architecture: connection end [%s] is not a node or group." % end
+                )
             if end in group_names and end not in filled:
-                raise ValueError('architecture: connection ends on group [%s], which contains no nodes.' % end)
-        for inner, outer in ((row['source'], row['target']), (row['target'], row['source'])):
+                raise ValueError(
+                    "architecture: connection ends on group [%s], which contains no nodes."
+                    % end
+                )
+        for inner, outer in (
+            (row["source"], row["target"]),
+            (row["target"], row["source"]),
+        ):
             if outer in _ancestors(inner, parents):
-                raise ValueError('architecture: [%s] can not connect to the group [%s] that contains it.' % (inner, outer))
-        if row['kind'] not in KINDS:
+                raise ValueError(
+                    "architecture: [%s] can not connect to the group [%s] that contains it."
+                    % (inner, outer)
+                )
+        if row["kind"] not in KINDS:
             if logger is not None:
-                logger.warning("architecture: kind [%s] is unknown, 'sync' is used. Choose from %s." % (row['kind'], list(KINDS)))
-            row['kind'] = 'sync'
-        step = row['step']
+                logger.warning(
+                    "architecture: kind [%s] is unknown, 'sync' is used. Choose from %s."
+                    % (row["kind"], list(KINDS))
+                )
+            row["kind"] = "sync"
+        step = row["step"]
         if isinstance(step, float) and step.is_integer():
             step = int(step)
-        row['step'] = None if step is None else str(step)
-        row['label'] = _text(row['label'])
-        row['protocol'] = _text(row['protocol'])
+        row["step"] = None if step is None else str(step)
+        row["label"] = _text(row["label"])
+        row["protocol"] = _text(row["protocol"])
         edges.append(row)
 
-    return {'nodes': nodes, 'edges': edges, 'groups': [g for g in groups if g['name'] in filled],
-            'icons': icons, 'kinds': KINDS}
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "groups": [g for g in groups if g["name"] in filled],
+        "icons": icons,
+        "kinds": KINDS,
+    }
 
 
 def write_html(X, config, logger=None):
@@ -281,43 +326,47 @@ def write_html(X, config, logger=None):
         The generated HTML.
 
     """
-    bg_dark, bg_light = resolve_color_background(config.get('color_background', None))
-    save_button = config.get('save_button', True)
+    bg_dark, bg_light = resolve_color_background(config.get("color_background", None))
+    save_button = config.get("save_button", True)
     options = {
-        'fontsize': config['font']['size'],
-        'width': config['figsize'][0],
-        'height': config['figsize'][1],
-        'title': config['title'],
-        'subtitle': config.get('subtitle'),
-        'direction': _check_direction(config.get('direction', 'LR'), logger),
-        'iconSize': config.get('icon_size', 56),
-        'snap': bool(config.get('snap', True)),
-        'showEdgeLabels': bool(config.get('show_edge_labels', True)),
-        'showGroups': bool(config.get('show_groups', True)),
-        'showTitle': bool(config.get('show_title', True)),
-        'showLegend': bool(config.get('show_legend', True)),
-        'animate': bool(config.get('animate', True)),
+        "fontsize": config["font"]["size"],
+        "width": config["figsize"][0],
+        "height": config["figsize"][1],
+        "title": config["title"],
+        "subtitle": config.get("subtitle"),
+        "direction": _check_direction(config.get("direction", "LR"), logger),
+        "iconSize": config.get("icon_size", 56),
+        "snap": bool(config.get("snap", True)),
+        "showEdgeLabels": bool(config.get("show_edge_labels", True)),
+        "showGroups": bool(config.get("show_groups", True)),
+        "showTitle": bool(config.get("show_title", True)),
+        "showLegend": bool(config.get("show_legend", True)),
+        "animate": bool(config.get("animate", True)),
     }
     content = {
-        'json_data': X,
-        'options': json.dumps(options).replace('</', '<\\/'),
-        'direction': options['direction'],
-        'hasSteps': config.get('has_steps', False),
-        'TITLE': html_escape(str(config['title'])),
-        'COLOR_BACKGROUND_DARK': bg_dark,
-        'COLOR_BACKGROUND_LIGHT': bg_light,
-        'darkMode': dark_mode_flag(config.get('dark_mode', True)),
-        'showSidePanel': 'true' if config.get('show_side_panel', True) else 'false',
-        'showTopPanel': 'true' if config.get('show_top_panel', True) else 'false',
-        'SUPPORT': config.get('support') or '',
-        'SAVE_BUTTON_START': '' if save_button else '<!--',
-        'SAVE_BUTTON_STOP': '' if save_button else '-->',
-        'LOGO_BASE64': config['logo_base64'],
+        "json_data": X,
+        "options": json.dumps(options).replace("</", "<\\/"),
+        "direction": options["direction"],
+        "hasSteps": config.get("has_steps", False),
+        "TITLE": html_escape(str(config["title"])),
+        "COLOR_BACKGROUND_DARK": bg_dark,
+        "COLOR_BACKGROUND_LIGHT": bg_light,
+        "darkMode": dark_mode_flag(config.get("dark_mode", True)),
+        "showSidePanel": "true" if config.get("show_side_panel", True) else "false",
+        "showTopPanel": "true" if config.get("show_top_panel", True) else "false",
+        "SUPPORT": config.get("support") or "",
+        "SAVE_BUTTON_START": "" if save_button else "<!--",
+        "SAVE_BUTTON_STOP": "" if save_button else "-->",
+        "LOGO_BASE64": config["logo_base64"],
     }
-    html = template_env(__name__, __file__).get_template('architecture.html.j2').render(content)
+    html = (
+        template_env(__name__, __file__)
+        .get_template("architecture.html.j2")
+        .render(content)
+    )
     write_html_file(config, html, logger)
-    if config.get('notebook'):
-        return notebook_iframe(html, config, 'architecture')
+    if config.get("notebook"):
+        return notebook_iframe(html, config, "architecture")
     return html
 
 
@@ -326,12 +375,12 @@ def _clean(value):
     """Missing values (None, NaN, NaT) become None, NumPy scalars plain Python values."""
     if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
         return None
-    return value.item() if hasattr(value, 'item') else value
+    return value.item() if hasattr(value, "item") else value
 
 
 def _text(value):
     value = _clean(value)
-    return '' if value is None else str(value)
+    return "" if value is None else str(value)
 
 
 def _number(value, key, name):
@@ -343,7 +392,10 @@ def _number(value, key, name):
     except (TypeError, ValueError):
         number = math.nan
     if not math.isfinite(number):
-        raise ValueError('architecture: %s of node [%s] must be a number; got %r.' % (key, name, value))
+        raise ValueError(
+            "architecture: %s of node [%s] must be a number; got %r."
+            % (key, name, value)
+        )
     return number
 
 
@@ -351,22 +403,27 @@ def _check_direction(direction, logger=None):
     if str(direction).upper() in DIRECTIONS:
         return str(direction).upper()
     if logger is not None:
-        logger.warning("architecture: direction [%s] is unknown, 'LR' is used. Choose from %s." % (direction, list(DIRECTIONS)))
-    return 'LR'
+        logger.warning(
+            "architecture: direction [%s] is unknown, 'LR' is used. Choose from %s."
+            % (direction, list(DIRECTIONS))
+        )
+    return "LR"
 
 
 def _check_edges(df):
     """Return the connections with text ends; ValueError when columns or ends are missing."""
     if df is None:
-        raise ValueError('architecture: input data is required.')
-    missing = [c for c in ('source', 'target') if c not in getattr(df, 'columns', [])]
+        raise ValueError("architecture: input data is required.")
+    missing = [c for c in ("source", "target") if c not in getattr(df, "columns", [])]
     if missing:
-        raise ValueError('architecture: missing required column(s) %s.' % missing)
+        raise ValueError("architecture: missing required column(s) %s." % missing)
     df = df.reset_index(drop=True)
-    for column in ('source', 'target'):
+    for column in ("source", "target"):
         empty = df.index[df[column].isna()].tolist()
         if empty:
-            raise ValueError('architecture: column [%s] is empty in row(s) %s.' % (column, empty))
+            raise ValueError(
+                "architecture: column [%s] is empty in row(s) %s." % (column, empty)
+            )
         df[column] = df[column].astype(str)
     return df
 
@@ -376,11 +433,16 @@ def _to_records(X, what):
     if X is None:
         return {}
     if isinstance(X, pd.DataFrame):
-        X = X.set_index('name') if 'name' in X.columns else X
-        X = X.to_dict(orient='index')
+        X = X.set_index("name") if "name" in X.columns else X
+        X = X.to_dict(orient="index")
     if not isinstance(X, dict) or not all(isinstance(v, dict) for v in X.values()):
-        raise ValueError('architecture: %s must be a dict of dicts or a DataFrame.' % what)
-    return {str(name): {k: _clean(v) for k, v in attributes.items()} for name, attributes in X.items()}
+        raise ValueError(
+            "architecture: %s must be a dict of dicts or a DataFrame." % what
+        )
+    return {
+        str(name): {k: _clean(v) for k, v in attributes.items()}
+        for name, attributes in X.items()
+    }
 
 
 def _node_properties_to_dict(node_properties):
@@ -388,34 +450,58 @@ def _node_properties_to_dict(node_properties):
     if node_properties is None:
         return {}
     if isinstance(node_properties, pd.DataFrame):
-        node_properties = {row['name']: row for row in node_properties.to_dict(orient='records')}
-    return {str(name): {k: _clean(v) for k, v in attributes.items()} for name, attributes in node_properties.items()}
+        node_properties = {
+            row["name"]: row for row in node_properties.to_dict(orient="records")
+        }
+    return {
+        str(name): {k: _clean(v) for k, v in attributes.items()}
+        for name, attributes in node_properties.items()
+    }
 
 
 def _prepare_groups(groups, node_properties, logger=None):
     """Boundaries with resolved style, parents first; ValueError on unknown types or cycles."""
-    given = _to_records(groups, 'groups')
+    given = _to_records(groups, "groups")
     for name, attributes in given.items():
         unknown = sorted(set(attributes) - set(GROUP_KEYS))
         if unknown and logger is not None:
-            logger.warning('architecture: group [%s] has unknown attribute(s) %s; ignored.' % (name, unknown))
+            logger.warning(
+                "architecture: group [%s] has unknown attribute(s) %s; ignored."
+                % (name, unknown)
+            )
     # Boundaries that are only referred to get the default style.
-    for name in [g.get('parent') for g in given.values()] + [n.get('group') for n in node_properties.values()]:
+    for name in [g.get("parent") for g in given.values()] + [
+        n.get("group") for n in node_properties.values()
+    ]:
         if name is not None:
             given.setdefault(str(name), {})
-    parents = {name: None if g.get('parent') is None else str(g['parent']) for name, g in given.items()}
+    parents = {
+        name: None if g.get("parent") is None else str(g["parent"])
+        for name, g in given.items()
+    }
 
     out = []
     for name, attributes in given.items():
-        kind = str(attributes.get('type') or 'system').lower()
+        kind = str(attributes.get("type") or "system").lower()
         kind = BOUNDARY_ALIASES.get(kind, kind)
         if kind not in BOUNDARIES:
-            raise ValueError('architecture: group [%s] has unknown type [%s]. Choose from %s.' % (name, kind, list(BOUNDARIES)))
+            raise ValueError(
+                "architecture: group [%s] has unknown type [%s]. Choose from %s."
+                % (name, kind, list(BOUNDARIES))
+            )
         style = BOUNDARIES[kind]
-        out.append({**style, 'name': name, 'type': kind, 'label': _text(attributes.get('label')) or name,
-                    'parent': parents[name], 'color': attributes.get('color') or style['color'],
-                    'depth': len(_ancestors(name, parents))})
-    return sorted(out, key=lambda g: g['depth'])
+        out.append(
+            {
+                **style,
+                "name": name,
+                "type": kind,
+                "label": _text(attributes.get("label")) or name,
+                "parent": parents[name],
+                "color": attributes.get("color") or style["color"],
+                "depth": len(_ancestors(name, parents)),
+            }
+        )
+    return sorted(out, key=lambda g: g["depth"])
 
 
 def _ancestors(name, parents):
@@ -423,7 +509,10 @@ def _ancestors(name, parents):
     chain, current = [], parents.get(name)
     while current is not None:
         if current in chain or current == name:
-            raise ValueError('architecture: groups [%s] contain each other.' % ', '.join(chain + [name]))
+            raise ValueError(
+                "architecture: groups [%s] contain each other."
+                % ", ".join(chain + [name])
+            )
         chain.append(current)
         current = parents.get(current)
     return chain
@@ -433,24 +522,35 @@ def _resolve_icon(icon, name):
     """Bundled glyph, or an image file embedded as a data URI."""
     if icon.lower() in ICONS:
         category, glyph = ICONS[icon.lower()]
-        return {'glyph': glyph, 'color': CATEGORIES[category]}
-    if icon.startswith('data:image/'):
-        return {'image': icon}
+        return {"glyph": glyph, "color": CATEGORIES[category]}
+    if icon.startswith("data:image/"):
+        return {"image": icon}
     path = Path(icon).expanduser()
     mime = IMAGE_TYPES.get(path.suffix.lower())
-    if mime is not None and '://' not in icon:
+    if mime is not None and "://" not in icon:
         if not path.is_file():
-            raise ValueError('architecture: icon file [%s] of node [%s] does not exist.' % (icon, name))
-        return {'image': _data_uri(path, mime)}
-    if re.fullmatch(r'\w+\.\w+\.\w+', icon):
+            raise ValueError(
+                "architecture: icon file [%s] of node [%s] does not exist."
+                % (icon, name)
+            )
+        return {"image": _data_uri(path, mime)}
+    if re.fullmatch(r"\w+\.\w+\.\w+", icon):
         path = vendor_icon(icon)
-        return {'image': _data_uri(path, IMAGE_TYPES[path.suffix.lower()]), 'plate': True}
-    raise ValueError('architecture: icon [%s] of node [%s] is unknown. Use a local image file (%s), a vendor block such as aws.compute.EC2, or one of %s.'
-                     % (icon, name, ', '.join(IMAGE_TYPES), sorted(ICONS)))
+        return {
+            "image": _data_uri(path, IMAGE_TYPES[path.suffix.lower()]),
+            "plate": True,
+        }
+    raise ValueError(
+        "architecture: icon [%s] of node [%s] is unknown. Use a local image file (%s), a vendor block such as aws.compute.EC2, or one of %s."
+        % (icon, name, ", ".join(IMAGE_TYPES), sorted(ICONS))
+    )
 
 
 def _data_uri(path, mime):
-    return 'data:%s;base64,%s' % (mime, base64.b64encode(path.read_bytes()).decode('ascii'))
+    return "data:%s;base64,%s" % (
+        mime,
+        base64.b64encode(path.read_bytes()).decode("ascii"),
+    )
 
 
 def _load_positions(positions):
@@ -458,14 +558,20 @@ def _load_positions(positions):
     if positions is None:
         return {}
     if isinstance(positions, (str, Path)):
-        positions = json.loads(Path(positions).read_text(encoding='utf-8'))
+        positions = json.loads(Path(positions).read_text(encoding="utf-8"))
     if not isinstance(positions, dict):
-        raise ValueError('architecture: positions must be a dict {node: [x, y]} or a JSON file with that content.')
+        raise ValueError(
+            "architecture: positions must be a dict {node: [x, y]} or a JSON file with that content."
+        )
     out = {}
     for name, xy in positions.items():
         if not isinstance(xy, (list, tuple)) or len(xy) != 2:
-            raise ValueError('architecture: position of [%s] must be [x, y]; got %r.' % (name, xy))
-        out[str(name)] = [_number(xy[0], 'x', name), _number(xy[1], 'y', name)]
+            raise ValueError(
+                "architecture: position of [%s] must be [x, y]; got %r." % (name, xy)
+            )
+        out[str(name)] = [_number(xy[0], "x", name), _number(xy[1], "y", name)]
         if None in out[str(name)]:
-            raise ValueError('architecture: position of [%s] must be [x, y]; got %r.' % (name, xy))
+            raise ValueError(
+                "architecture: position of [%s] must be [x, y]; got %r." % (name, xy)
+            )
     return out

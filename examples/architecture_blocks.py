@@ -27,7 +27,7 @@ with Diagram(
     subtitle="Written with blocks",
     support=None,
     dark_mode=False,
-    **output
+    **output,
 ):
     customer = User("Customer", tech="Browser")
     with Cloud("AWS account: production"):

@@ -23,7 +23,7 @@ with Diagram(
     subtitle="GitOps deployment",
     support=None,
     dark_mode="auto",
-    **output
+    **output,
 ):
     users = Users("Users")
     repository = onprem.vcs.Github("Manifests")
