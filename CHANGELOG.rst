@@ -5,6 +5,19 @@ Release notes for d3blocks. Earlier releases are listed on the GitHub releases p
 https://github.com/d3blocks/d3blocks/releases
 
 
+Unreleased
+**********
+
+New blocks
+==========
+
+* ``d3.architecture()``: system, cloud and enterprise architecture diagrams from DataFrames or as code
+  (``d3blocks.architecture.blocks``, in the style of the diagrams package). Bundled icons, optional vendor icons
+  (``pip install diagrams``), nested boundaries, protocols, numbered steps, animation, dragging and saved positions.
+* Text boxes, tinted areas and ``columns`` for enterprise and capability maps.
+* ``python -m d3blocks.architecture.playground``: a local editor with a live diagram.
+
+
 2.3.0 (unreleased)
 ******************
 

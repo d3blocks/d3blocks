@@ -60,6 +60,7 @@ def test_advanced_examples_exist_and_are_rich():
         "imageslider_advanced.py": ("southern_nebula", "imageslider", "before"),
         "sequence_advanced.py": ("sequenceDiagram", "style", "sequence"),
         "erd_advanced.py": ("erDiagram", "source_card", "erd"),
+        "architecture_advanced.py": ("nodes", "groups", "architecture"),
     }
     advanced = sorted(EXAMPLES.glob("*_advanced.py"))
     assert advanced, "no examples/*_advanced.py"

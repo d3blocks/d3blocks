@@ -115,6 +115,8 @@ Icons of AWS, Azure, Google Cloud, Kubernetes, OpenStack and others are read fro
 In a DataFrame, use the same path as icon: ``{"web": {"icon": "aws.compute.EC2"}}``.
 
 More examples are in the ``examples`` folder: ``architecture_*.py``.
+In Streamlit, generate the HTML with ``return_html=True`` and embed it with ``st.iframe``; see
+``streamlit/architecture_streamlit_demo.py``.
 
 
 .. include:: add_bottom.add
