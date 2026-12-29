@@ -146,3 +146,4 @@ dmypy.json
 # Pyre type checker
 .pyre/
 plans/
+.vscode/
