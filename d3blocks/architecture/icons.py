@@ -215,6 +215,13 @@ ICONS = {
 
 # Boundary types: border colour, dash pattern, fill strength and the badge glyph.
 BOUNDARIES = {
+    # A tinted area with a title and no badge, for enterprise and capability maps.
+    "area": {
+        "color": "#4a7f86",
+        "dash": "",
+        "fill": 0.2,
+        "glyph": '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M6.500 8.500h6"/>',
+    },
     "cloud": {
         "color": "#64748b",
         "dash": "",

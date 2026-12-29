@@ -53,8 +53,12 @@ IMAGE_TYPES = {
     ".webp": "image/webp",
     ".gif": "image/gif",
 }
-NODE_KEYS = ("name", "label", "tech", "icon", "group", "color", "tooltip", "row", "col")
-GROUP_KEYS = ("label", "type", "parent", "color")
+NODE_KEYS = ("name", "label", "tech", "icon", "shape", "group", "color", "tooltip")
+GROUP_KEYS = ("label", "type", "parent", "color", "fill", "columns")
+# Place inside the surrounding boundary, for nodes and groups.
+PLACE_KEYS = ("row", "col", "span", "order")
+SHAPES = ("icon", "box")
+BOX_COLOR = "#4a7f86"
 # Shorthand for the two subnet flavours.
 BOUNDARY_ALIASES = {"subnet": "private_subnet"}
 
@@ -75,6 +79,7 @@ def set_config(config={}, font={}, **kwargs):
     config["font"] = {**{"size": 13}, **font}
     config["groups"] = kwargs.get("groups", None)
     config["positions"] = kwargs.get("positions", None)
+    config["columns"] = kwargs.get("columns", None)
     config["direction"] = _check_direction(kwargs.get("direction", "LR"), logger)
     config["icon_size"] = kwargs.get("icon_size", 56)
     config["snap"] = kwargs.get("snap", True)
@@ -101,7 +106,7 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
     df : pd.DataFrame
         Connections with the columns 'source' and 'target'.
     nodes : dict or pd.DataFrame, optional
-        Attributes per node: label, tech, icon, group, color, tooltip, row, col.
+        Attributes per node: label, tech, icon, shape, group, color, tooltip, row, col, span, order.
     groups : dict or pd.DataFrame, optional
         Boundaries. A connection may end on a boundary, which is then not a node.
 
@@ -131,7 +136,7 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
         if name in boundaries and name not in attributes:
             continue
         given = attributes.get(name, {})
-        unknown = sorted(set(given) - set(NODE_KEYS))
+        unknown = sorted(set(given) - set(NODE_KEYS + PLACE_KEYS))
         if unknown and logger is not None:
             logger.warning(
                 "architecture: node [%s] has unknown attribute(s) %s; ignored."
@@ -145,8 +150,8 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
             "group": None if given.get("group") is None else str(given["group"]),
             "color": given.get("color"),
             "tooltip": _text(given.get("tooltip")),
-            "row": given.get("row"),
-            "col": given.get("col"),
+            "shape": given.get("shape") or "icon",
+            **{key: given.get(key) for key in PLACE_KEYS},
         }
     return properties
 
@@ -215,11 +220,31 @@ def prepare_data(df, node_properties, config, logger=None):
     groups = _prepare_groups(config.get("groups"), node_properties, logger)
     positions = _load_positions(config.get("positions"))
 
+    columns = _count(config.get("columns"), "columns", "the diagram")
+    grid = columns is not None or any(
+        g[key] is not None for g in groups for key in ("columns", "row", "col", "span")
+    )
+    style = {g["name"]: g for g in groups}
+    outer = {g["name"]: g["parent"] for g in groups}
+
     icons, nodes = {}, []
     for name, given in node_properties.items():
         key = str(given.get("icon") or "generic")
         if key not in icons:
             icons[key] = _resolve_icon(key, name)
+        shape = str(given.get("shape") or "icon").lower()
+        if shape not in SHAPES:
+            raise ValueError(
+                "architecture: shape [%s] of node [%s] is unknown. Choose from %s."
+                % (shape, name, list(SHAPES))
+            )
+        color = given.get("color")
+        if color is None and shape == "box":
+            # The colour of the closest area, so one colour per area is enough.
+            around = given.get("group")
+            around = [] if around is None else [around, *_ancestors(around, outer)]
+            areas = [style[g]["color"] for g in around if style[g]["type"] == "area"]
+            color = (areas or [BOX_COLOR])[0]
         nodes.append(
             {
                 "name": name,
@@ -227,16 +252,21 @@ def prepare_data(df, node_properties, config, logger=None):
                 "tech": _text(given.get("tech")),
                 "icon": key,
                 "group": given.get("group"),
-                "color": given.get("color") or icons[key].get("color"),
+                "shape": shape,
+                "color": color or icons[key].get("color"),
                 "tooltip": _text(given.get("tooltip")),
-                "row": _number(given.get("row"), "row", name),
-                "col": _number(given.get("col"), "col", name),
+                **_place(given, name),
                 "pos": positions.get(name),
             }
         )
 
+    # Order of creation; without it, nodes come before groups.
+    for i, item in enumerate(nodes + groups):
+        item["order"] = i if item["order"] is None else item["order"]
+    if grid:
+        _check_cells(nodes, groups, logger)
     placed = [n for n in nodes if n["row"] is not None and n["col"] is not None]
-    if placed and len(placed) < len(nodes):
+    if not grid and placed and len(placed) < len(nodes):
         if logger is not None:
             missing = [n["name"] for n in nodes if n not in placed]
             logger.warning(
@@ -247,7 +277,7 @@ def prepare_data(df, node_properties, config, logger=None):
             n["row"] = n["col"] = None
     cells = {}
     for n in nodes:
-        if n["row"] is not None:
+        if n["row"] is not None and not grid:
             other = cells.setdefault((n["row"], n["col"]), n["name"])
             if other != n["name"]:
                 raise ValueError(
@@ -307,6 +337,8 @@ def prepare_data(df, node_properties, config, logger=None):
         "groups": [g for g in groups if g["name"] in filled],
         "icons": icons,
         "kinds": KINDS,
+        "grid": grid,
+        "columns": columns,
     }
 
 
@@ -399,6 +431,69 @@ def _number(value, key, name):
     return number
 
 
+def _count(value, key, name):
+    """Whole number of at least 1, or None."""
+    number = _number(value, key, name)
+    if number is None:
+        return None
+    if number < 1 or number != int(number):
+        raise ValueError(
+            "architecture: %s of [%s] must be a whole number of 1 or more; got %r."
+            % (key, name, value)
+        )
+    return int(number)
+
+
+def _fill(value, default, name):
+    number = _number(value, "fill", name)
+    if number is None:
+        return default
+    if not 0 <= number <= 1:
+        raise ValueError(
+            "architecture: fill of [%s] must be between 0 and 1; got %r."
+            % (name, value)
+        )
+    return number
+
+
+def _place(given, name):
+    return {
+        "row": _number(given.get("row"), "row", name),
+        "col": _number(given.get("col"), "col", name),
+        "span": _count(given.get("span"), "span", name),
+        "order": _number(given.get("order"), "order", name),
+    }
+
+
+def _check_cells(nodes, groups, logger=None):
+    """In a grid, row and col count within one boundary: all of its members need both."""
+    members = {}
+    for item in nodes:
+        members.setdefault(item["group"], []).append(item)
+    for item in groups:
+        members.setdefault(item["parent"], []).append(item)
+    for container, items in members.items():
+        where = "the diagram" if container is None else "group [%s]" % container
+        missing = [i["name"] for i in items if i["row"] is None or i["col"] is None]
+        if missing:
+            if len(missing) < len(items) and logger is not None:
+                logger.warning(
+                    "architecture: row and col are only used when everything in %s has both; missing for %s."
+                    % (where, missing)
+                )
+            for item in items:
+                item["row"] = item["col"] = None
+            continue
+        cells = {}
+        for item in items:
+            other = cells.setdefault((item["row"], item["col"]), item["name"])
+            if other != item["name"]:
+                raise ValueError(
+                    "architecture: [%s] and [%s] share row %s, col %s in %s."
+                    % (other, item["name"], item["row"], item["col"], where)
+                )
+
+
 def _check_direction(direction, logger=None):
     if str(direction).upper() in DIRECTIONS:
         return str(direction).upper()
@@ -463,7 +558,7 @@ def _prepare_groups(groups, node_properties, logger=None):
     """Boundaries with resolved style, parents first; ValueError on unknown types or cycles."""
     given = _to_records(groups, "groups")
     for name, attributes in given.items():
-        unknown = sorted(set(attributes) - set(GROUP_KEYS))
+        unknown = sorted(set(attributes) - set(GROUP_KEYS + PLACE_KEYS))
         if unknown and logger is not None:
             logger.warning(
                 "architecture: group [%s] has unknown attribute(s) %s; ignored."
@@ -498,6 +593,9 @@ def _prepare_groups(groups, node_properties, logger=None):
                 "label": _text(attributes.get("label")) or name,
                 "parent": parents[name],
                 "color": attributes.get("color") or style["color"],
+                "fill": _fill(attributes.get("fill"), style["fill"], name),
+                "columns": _count(attributes.get("columns"), "columns", name),
+                **_place(attributes, name),
                 "depth": len(_ancestors(name, parents)),
             }
         )

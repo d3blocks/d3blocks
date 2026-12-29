@@ -3415,6 +3415,7 @@ class D3Blocks():
                      nodes=None,
                      groups=None,
                      positions=None,
+                     columns: int = None,
                      direction: str = 'LR',
                      icon_size: int = 56,
                      snap: bool = True,
@@ -3462,19 +3463,30 @@ class D3Blocks():
                 * 'icon': name of a bundled icon or the path of an image file (svg, png, jpg, webp, gif), which is
                   embedded in the HTML. Bundled: see d3blocks.architecture.icons.ICONS. With the diagrams package
                   installed also a vendor icon, such as 'aws.compute.EC2'.
+                * 'shape': 'icon' (default), or 'box' for text in a coloured box without an icon.
                 * 'group': boundary that contains the node.
-                * 'color': colour of the icon tile.
+                * 'color': colour of the icon tile or box. A box takes the colour of its 'area' by default.
                 * 'tooltip': replaces the default tooltip.
-                * 'row', 'col': cell in a grid; used when every node has both.
+                * 'row', 'col': cell in a grid; used when every node has both. With 'columns' (see below) they count
+                  within the boundary, and are used when everything in that boundary has both.
+                * 'span', 'order': see 'columns'.
         groups : dict or pd.DataFrame, (default: None)
             Boundaries, as {name: {...}}.
                 * 'label': text in the header (default: the name).
                 * 'type': 'cloud', 'region', 'zone', 'vpc', 'public_subnet', 'private_subnet' (or 'subnet'), 'cluster',
-                  'security', 'onprem', 'dmz', 'vlan', 'rack' or 'system' (default).
+                  'security', 'onprem', 'dmz', 'vlan', 'rack', 'area' (tinted, with only a title) or 'system' (default).
                 * 'parent': boundary that contains this one.
                 * 'color': overrides the colour of the type.
+                * 'fill': strength of the background colour, 0 to 1.
+                * 'columns': arrange the contents in this many columns.
+                * 'row', 'col', 'span', 'order': place of the boundary itself, as for nodes.
         positions : dict or str, (default: None)
             Centre of the icons as {name: [x, y]}, or the JSON file saved with the Positions button.
+        columns : int, (default: None)
+            Arrange the diagram in this many columns, for enterprise and capability maps. Boundaries have their own
+            'columns' and stretch to line up. One without 'columns' is laid out automatically when its contents are
+            connected, and stacked otherwise. 'span' lets a node or boundary cover several columns, and 'order'
+            (a number) sets the sequence; by default nodes come before boundaries.
         direction : str, (default: 'LR')
             Main direction of the automatic layout: 'LR', 'TB', 'RL' or 'BT'.
         icon_size : int, (default: 56)
@@ -3569,7 +3581,7 @@ class D3Blocks():
         self.config = self.chart.set_config(
             config=self.config, font=font, title=title, subtitle=subtitle, filepath=filepath, figsize=figsize,
             showfig=showfig, overwrite=overwrite, notebook=notebook, groups=groups, positions=positions,
-            direction=direction, icon_size=icon_size, snap=snap, show_edge_labels=show_edge_labels,
+            columns=columns, direction=direction, icon_size=icon_size, snap=snap, show_edge_labels=show_edge_labels,
             show_groups=show_groups, show_title=show_title, show_legend=show_legend, animate=animate,
             color_background=color_background, dark_mode=dark_mode, save_button=save_button,
             show_side_panel=show_side_panel, show_top_panel=show_top_panel,

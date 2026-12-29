@@ -134,6 +134,9 @@ class Diagram:
         )
         return self.html
 
+    def _next_order(self):
+        return len(self.nodes) + len(self.groups)
+
     def _unique(self, name):
         """Names identify saved positions, so they follow the label: 'Worker', 'Worker 2', ..."""
         candidate, i = name, 1
@@ -274,7 +277,7 @@ class Block(_Connectable):
     name : str, optional
         Unique name (default: the label); used in positions and node_properties.
     **attributes
-        color, tooltip, row and col.
+        color, tooltip, row, col, span and shape ('icon' or 'box').
 
     """
 
@@ -293,11 +296,23 @@ class Block(_Connectable):
             "tech": tech,
             "icon": str(icon or self.icon),
             "group": parents[-1] if parents else None,
+            "order": self.diagram._next_order(),
             **attributes,
         }
 
     def __repr__(self):
         return "<%s %s>" % (type(self).__name__, self.name)
+
+
+class Box(Block):
+    """Text in a coloured box, without an icon; takes the colour of its area by default.
+
+    Same arguments as Block.
+
+    """
+
+    def __init__(self, label=None, tech=None, name=None, **attributes):
+        super().__init__(label, tech=tech, name=name, **{"shape": "box", **attributes})
 
 
 class Boundary(_Connectable):
@@ -313,12 +328,14 @@ class Boundary(_Connectable):
         Overrides the colour of the type.
     name : str, optional
         Unique name (default: the label).
+    **attributes
+        columns, span, row, col and fill, see ``D3Blocks.architecture``.
 
     """
 
     type = "system"
 
-    def __init__(self, label=None, type=None, color=None, name=None):
+    def __init__(self, label=None, type=None, color=None, name=None, **attributes):
         class_name = self.__class__.__name__
         self.diagram = _current(class_name)
         label = class_name if label is None else str(label)
@@ -329,6 +346,8 @@ class Boundary(_Connectable):
             "type": type or self.type,
             "color": color,
             "parent": parents[-1] if parents else None,
+            "order": self.diagram._next_order(),
+            **attributes,
         }
 
     def __enter__(self):
@@ -435,6 +454,7 @@ DMZ = _boundary("DMZ", "dmz")
 VLAN = _boundary("VLAN", "vlan")
 Rack = _boundary("Rack", "rack")
 System = _boundary("System", "system")
+Area = _boundary("Area", "area")
 
 
 # %% Vendor blocks

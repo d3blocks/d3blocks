@@ -24,7 +24,8 @@
 
   var FONT_FAMILY = '"Helvetica", Arial, sans-serif';
   var GRID = 20, LABEL_GAP = 7, END_GAP = 4, ARROW = 9;
-  var PAD = { top: 46, side: 24, bottom: 22 };
+  var PAD = { top: 46, side: 24, bottom: 22 }, AREA_PAD = { top: 38, side: 16, bottom: 16 };
+  var BOX = { width: 116, height: 42, tallest: 96, pad: 11 };
 
   // ---------------------------------------------------------------- data
   var nodes = DATA.nodes.map(function (n, i) { return Object.assign({ idx: i }, n); });
@@ -91,9 +92,28 @@
     return lines.map(function (l) { return ellipsis(l, max, size, weight); });
   }
 
+  function isArea(g) { return g.type === 'area'; }
+  function padOf(g) { return isArea(g) ? AREA_PAD : PAD; }
+
+  // n.iw, n.ih is the shape that connectors attach to: the icon, or the whole box.
+  function sizeBox(n, width) {
+    var fs = state.fontsize, room = width - 2 * BOX.pad;
+    n.lines = wrap(n.label, room, fs, 'bold', 3);
+    n.techLine = n.tech ? ellipsis(n.tech, room, fs - 2) : '';
+    n.w = n.iw = n.lw = width;
+    n.lh = n.lines.length * (fs + 3) + (n.techLine ? fs + 2 : 0);
+    n.h = n.ih = Math.max(BOX.height, n.lh + 16);
+  }
+
   function sizeNodes() {
     var fs = state.fontsize;
     nodes.forEach(function (n) {
+      if (n.shape === 'box') {
+        // A single long word makes the box wider instead of being cut off.
+        var word = d3.max(n.label.split(/\s+/), function (w) { return textWidth(w, fs, 'bold'); }) || 0;
+        sizeBox(n, Math.max(BOX.width, Math.min(220, Math.ceil(word) + 2 * BOX.pad + 2)));
+        return;
+      }
       n.s = OPTS.iconSize;
       n.lines = wrap(n.label, Math.max(130, n.s * 2), fs, 'bold', 2);
       n.techLine = n.tech ? ellipsis(n.tech, Math.max(150, n.s * 2.2), fs - 2) : '';
@@ -103,6 +123,7 @@
       n.lh = n.lines.length * (fs + 3) + (n.techLine ? fs + 2 : 0);
       n.w = Math.max(n.s, n.lw);
       n.h = n.s + LABEL_GAP + n.lh;
+      n.iw = n.ih = n.s;
     });
   }
 
@@ -119,8 +140,8 @@
   }
 
   // ---------------------------------------------------------------- geometry
-  // n.x, n.y is the centre of the icon; the name and technology hang below it.
-  function nodeBox(n) { return { x0: n.x - n.w / 2, y0: n.y - n.s / 2, x1: n.x + n.w / 2, y1: n.y - n.s / 2 + n.h }; }
+  // n.x, n.y is the centre of the icon or box; the name and technology hang below an icon.
+  function nodeBox(n) { return { x0: n.x - n.w / 2, y0: n.y - n.ih / 2, x1: n.x + n.w / 2, y1: n.y - n.ih / 2 + n.h }; }
   function endBox(name) {
     var n = nodeById.get(name);
     if (n) return nodeBox(n);
@@ -131,15 +152,21 @@
   function portPoint(name, side, off) {
     var n = nodeById.get(name);
     if (n) {
-      if (side === 'E') return { x: n.x + n.s / 2, y: n.y + off };
-      if (side === 'W') return { x: n.x - n.s / 2, y: n.y + off };
-      if (side === 'N') return { x: n.x + off, y: n.y - n.s / 2 };
-      return { x: n.x + off, y: n.y - n.s / 2 + n.h };
+      if (side === 'E') return { x: n.x + n.iw / 2, y: n.y + off };
+      if (side === 'W') return { x: n.x - n.iw / 2, y: n.y + off };
+      if (side === 'N') return { x: n.x + off, y: n.y - n.ih / 2 };
+      return { x: n.x + off, y: n.y - n.ih / 2 + n.h };
     }
     var b = endBox(name), cx = (b.x0 + b.x1) / 2 + off, cy = (b.y0 + b.y1) / 2 + off;
     if (side === 'E') return { x: b.x1, y: cy };
     if (side === 'W') return { x: b.x0, y: cy };
     return side === 'N' ? { x: cx, y: b.y0 } : { x: cx, y: b.y1 };
+  }
+  // Range along a side in which connectors can attach.
+  function sideRange(name, side) {
+    var n = nodeById.get(name), b = endBox(name), vertical = side === 'E' || side === 'W';
+    if (n) return vertical ? [n.y - n.ih / 2, n.y + n.ih / 2] : [n.x - n.iw / 2, n.x + n.iw / 2];
+    return vertical ? [b.y0, b.y1] : [b.x0, b.x1];
   }
   // Offsets of k connections sharing one side, centred on the icon.
   function spread(i, k, size) {
@@ -147,7 +174,7 @@
     return (i - (k - 1) / 2) * Math.min(16, (size - 14) / (k - 1));
   }
 
-  function headerWidth(g) { return textWidth(g.label, state.fontsize, 'bold') + 46; }
+  function headerWidth(g) { return textWidth(g.label, state.fontsize, 'bold') + (isArea(g) ? 30 : 46); }
 
   // Boxes bottom-up from their members, so each contains its nodes, nested boundaries and header.
   function groupBoxes() {
@@ -156,6 +183,12 @@
       function add(b) { x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); }
       nodes.forEach(function (n) { if (n.group === g.name) add(nodeBox(n)); });
       groups.forEach(function (c) { if (c.parent === g.name) add({ x0: c.box.x, y0: c.box.y, x1: c.box.x + c.box.w, y1: c.box.y + c.box.h }); });
+      if (g.inset) {
+        // In a grid, areas were stretched to line up: keep that room around the contents.
+        g.box = { x: x0 - g.inset.left, y: y0 - g.inset.top, w: x1 - x0 + g.inset.left + g.inset.right, h: y1 - y0 + g.inset.top + g.inset.bottom };
+        return;
+      }
+      var PAD = padOf(g);
       g.box = { x: x0 - PAD.side, y: y0 - PAD.top, w: Math.max(x1 - x0 + 2 * PAD.side, headerWidth(g)), h: y1 - y0 + PAD.top + PAD.bottom };
     });
   }
@@ -165,30 +198,33 @@
   var ELK_SIDE = { E: 'EAST', W: 'WEST', N: 'NORTH', S: 'SOUTH' };
   var elk = null;
 
+  function elkOptions() {
+    return {
+      'elk.algorithm': 'layered',
+      'elk.direction': { LR: 'RIGHT', TB: 'DOWN', RL: 'LEFT', BT: 'UP' }[state.direction],
+      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+      'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.spacing.nodeNode': '34',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '56',
+      'elk.spacing.edgeNode': '20',
+      'elk.spacing.edgeEdge': '14',
+      'elk.layered.spacing.edgeNodeBetweenLayers': '20',
+      'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
+      'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+      'elk.edgeLabels.placement': 'CENTER'
+    };
+  }
+
   // `offsets` fixes the connection points; without it ELK is free to order them per side.
   function elkGraph(offsets) {
     var out = SIDES[state.direction][0], into = SIDES[state.direction][1];
     var root = {
-      id: 'root', children: [], edges: [],
-      layoutOptions: {
-        'elk.algorithm': 'layered',
-        'elk.direction': { LR: 'RIGHT', TB: 'DOWN', RL: 'LEFT', BT: 'UP' }[state.direction],
-        'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-        'elk.edgeRouting': 'ORTHOGONAL',
-        'elk.spacing.nodeNode': '34',
-        'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-        'elk.spacing.edgeNode': '20',
-        'elk.spacing.edgeEdge': '14',
-        'elk.layered.spacing.edgeNodeBetweenLayers': '20',
-        'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
-        'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-        'elk.edgeLabels.placement': 'CENTER'
-      }
+      id: 'root', children: [], edges: [], layoutOptions: elkOptions()
     };
     var containers = new Map([[null, root]]);
     groups.forEach(function (g) {
-      var c = { id: 'g:' + g.name, children: [], layoutOptions: {
+      var PAD = padOf(g), c = { id: 'g:' + g.name, children: [], layoutOptions: {
         'elk.padding': '[top=' + PAD.top + ',left=' + PAD.side + ',bottom=' + PAD.bottom + ',right=' + PAD.side + ']',
         'elk.nodeSize.constraints': 'MINIMUM_SIZE',
         'elk.nodeSize.minimum': '(' + Math.ceil(headerWidth(g)) + ',' + (PAD.top + PAD.bottom) + ')'
@@ -203,7 +239,7 @@
         if (offsets) {
           var at = offsets.get(id), horizontal = side === 'E' || side === 'W';
           p.x = horizontal ? (side === 'E' ? n.w : 0) : n.w / 2 + at;
-          p.y = horizontal ? n.s / 2 + at : (side === 'S' ? n.h : 0);
+          p.y = horizontal ? n.ih / 2 + at : (side === 'S' ? n.h : 0);
         }
         ports.push(p);
       }
@@ -234,9 +270,10 @@
       (function walk(parent) {
         (parent.children || []).forEach(function (c) {
           if (c.id.slice(0, 2) === 'g:') return walk(c);
+          var n = nodeById.get(c.id.slice(2)), size = isHorizontal() ? n.ih : n.iw;
           d3.group(c.ports || [], function (p) { return p.id.slice(-1); }).forEach(function (list) {
             list.sort(function (a, b) { return isHorizontal() ? a.y - b.y : a.x - b.x; })
-              .forEach(function (p, i) { offsets.set(p.id, spread(i, list.length, OPTS.iconSize)); });
+              .forEach(function (p, i) { offsets.set(p.id, spread(i, list.length, size)); });
           });
         });
       })(first);
@@ -252,7 +289,7 @@
             walk(c, x, y);
           } else {
             var n = nodeById.get(name);
-            n.x = x + n.w / 2; n.y = y + n.s / 2;
+            n.x = x + n.w / 2; n.y = y + n.ih / 2;
           }
         });
       })(res, 0, 0);
@@ -264,8 +301,8 @@
         });
         // The ELK box includes the text, which can be wider than the icon: continue to the icon.
         var s = nodeById.get(e.source), t = nodeById.get(e.target);
-        if (s && isHorizontal()) pts.unshift({ x: s.x + (state.direction === 'LR' ? 1 : -1) * s.s / 2, y: pts[0].y });
-        if (t && isHorizontal()) pts.push({ x: t.x - (state.direction === 'LR' ? 1 : -1) * t.s / 2, y: pts[pts.length - 1].y });
+        if (s && isHorizontal()) pts.unshift({ x: s.x + (state.direction === 'LR' ? 1 : -1) * s.iw / 2, y: pts[0].y });
+        if (t && isHorizontal()) pts.push({ x: t.x - (state.direction === 'LR' ? 1 : -1) * t.iw / 2, y: pts[pts.length - 1].y });
         e.points = simplify(pts);
         var lab = r.labels && r.labels[0];
         e.at = lab ? { x: off.x + lab.x + lab.width / 2, y: off.y + lab.y + lab.height / 2 } : null;
@@ -299,7 +336,149 @@
     var rows = axis('row', function (n) { return n.h; }, 44, PAD.top, PAD.bottom);
     nodes.forEach(function (n) {
       var c = cols.get(n.col);
-      n.x = Math.round(c.start + c.size / 2); n.y = Math.round(rows.get(n.row).start + n.s / 2);
+      n.x = Math.round(c.start + c.size / 2); n.y = Math.round(rows.get(n.row).start + n.ih / 2);
+    });
+  }
+
+  // ---------------------------------------------------------------- layout: nested grid
+  // Every boundary arranges its own contents; sizes go up from the innermost one, places go down.
+  function parentOf(name) { return (nodeById.has(name) ? nodeById.get(name).group : groupById.get(name).parent) || null; }
+  // The direct member of `container` that is, or contains, `name`.
+  function memberAround(name, container) {
+    for (var x = name; x !== null; x = parentOf(x)) if (parentOf(x) === container) return x;
+    return null;
+  }
+
+  function measure(container) {
+    var g = container === null ? null : groupById.get(container);
+    var items = nodes.filter(function (n) { return (n.group || null) === container; }).map(function (n) { return { node: n, of: n }; })
+      .concat(groups.filter(function (c) { return (c.parent || null) === container; }).map(function (c) { return { group: c, of: c }; }));
+    items.sort(function (a, b) { return a.of.order - b.of.order; });
+    var index = new Map(items.map(function (it, i) { return [it.of.name, i]; }));
+    var inner = [], busy = false;
+    edges.forEach(function (e) {
+      var a = memberAround(e.source, container), b = memberAround(e.target, container);
+      if (a === b) return;
+      busy = true;
+      if (a !== null && b !== null) inner.push({ e: e, a: index.get(a), b: index.get(b) });
+    });
+    return Promise.all(items.map(function (it) {
+      if (it.node) { it.w = it.node.w; it.h = it.node.h; return null; }
+      return measure(it.group.name).then(function (content) {
+        var pad = padOf(it.group);
+        it.content = content;
+        it.w = Math.max(content.w + 2 * pad.side, Math.ceil(headerWidth(it.group))); it.h = content.h + pad.top + pad.bottom;
+      });
+    })).then(function () {
+      var columns = g ? g.columns : DATA.columns;
+      var cells = items.every(function (it) { return it.of.row !== null && it.of.col !== null; });
+      return columns || cells || !inner.length ? measureGrid(items, columns || 1, cells, inner, busy) : measureFlow(items, inner);
+    });
+  }
+
+  function measureGrid(items, columns, cells, inner, busy) {
+    function ranks(key) { return Array.from(new Set(items.map(function (it) { return it.of[key]; }))).sort(d3.ascending); }
+    if (cells) {
+      var rows = ranks('row'), cols = ranks('col');
+      items.forEach(function (it) { it.r = rows.indexOf(it.of.row); it.c = cols.indexOf(it.of.col); it.span = Math.min(it.of.span || 1, cols.length - it.c); });
+    } else {
+      var r = 0, c = 0;
+      items.forEach(function (it) {
+        it.span = Math.min(it.of.span || 1, columns);
+        if (c + it.span > columns) { r++; c = 0; }
+        it.r = r; it.c = c; c += it.span;
+      });
+    }
+    // Room for connectors only where they pass.
+    var labels = inner.map(function (l) { return labelSize(l.e); }).filter(Boolean);
+    var out = { items: items, cells: cells, widths: [], heights: [] };
+    out.gapX = busy ? Math.max(48, (d3.max(labels, function (s) { return s.w; }) || 0) + 34) : 16;
+    out.gapY = busy ? Math.max(48, (d3.max(labels, function (s) { return s.h; }) || 0) + 34) : 16;
+    d3.range(d3.max(items, function (it) { return it.c + it.span; })).forEach(function (i) {
+      out.widths.push(d3.max(items, function (it) { return it.c === i && it.span === 1 ? it.w : 0; }));
+    });
+    d3.range(d3.max(items, function (it) { return it.r; }) + 1).forEach(function (i) {
+      out.heights.push(d3.max(items, function (it) { return it.r === i ? it.h : 0; }));
+    });
+    if (items.every(function (it) { return it.node && it.node.shape === 'box'; })) {
+      var widest = d3.max(out.widths);
+      out.widths = out.widths.map(function () { return widest; });
+    }
+    items.forEach(function (it) {
+      if (it.span < 2) return;
+      var short = it.w - (d3.sum(out.widths.slice(it.c, it.c + it.span)) + (it.span - 1) * out.gapX);
+      if (short > 0) for (var i = 0; i < it.span; i++) out.widths[it.c + i] += short / it.span;
+    });
+    out.w = d3.sum(out.widths) + (out.widths.length - 1) * out.gapX;
+    out.h = d3.sum(out.heights) + (out.heights.length - 1) * out.gapY;
+    return out;
+  }
+
+  // Connected contents without columns: ELK places them, with nested boundaries as blocks of a known size.
+  function measureFlow(items, inner) {
+    elk = elk || new ELK();
+    var options = elkOptions();
+    options['elk.padding'] = '[top=0,left=0,bottom=0,right=0]';
+    return elk.layout({
+      id: 'root', layoutOptions: options,
+      children: items.map(function (it, i) { return { id: 'i' + i, width: it.w, height: it.h }; }),
+      edges: inner.map(function (l) {
+        var size = labelSize(l.e);
+        return { id: l.e.id, sources: ['i' + l.a], targets: ['i' + l.b],
+          labels: size ? [{ text: ' ', width: size.w + 12, height: size.h + 4, layoutOptions: { 'elk.edgeLabels.inline': 'true' } }] : [] };
+      })
+    }).then(function (res) {
+      res.children.forEach(function (c, i) { items[i].x = c.x; items[i].y = c.y; });
+      var x0 = d3.min(items, function (it) { return it.x; }), y0 = d3.min(items, function (it) { return it.y; });
+      items.forEach(function (it) { it.x -= x0; it.y -= y0; });
+      return { items: items, flow: true, w: d3.max(items, function (it) { return it.x + it.w; }), h: d3.max(items, function (it) { return it.y + it.h; }) };
+    });
+  }
+
+  function placeItem(it, x, y, w, h) {
+    if (it.group) {
+      var pad = padOf(it.group);
+      it.group.box = { x: x, y: y, w: w, h: h };
+      placeContent(it.content, x + pad.side, y + pad.top, w - 2 * pad.side, h - pad.top - pad.bottom);
+      return;
+    }
+    var n = it.node;
+    if (n.shape === 'box') { sizeBox(n, w); n.h = n.ih = Math.max(n.h, Math.min(h, BOX.tallest)); }
+    n.x = Math.round(x + w / 2); n.y = Math.round(y + (h - n.h) / 2 + n.ih / 2);
+  }
+
+  function placeContent(content, x, y, w, h) {
+    var moreW = Math.max(0, w - content.w), moreH = Math.max(0, h - content.h);
+    if (content.flow) {
+      content.items.forEach(function (it) { placeItem(it, x + moreW / 2 + it.x, y + moreH / 2 + it.y, it.w, it.h); });
+      return;
+    }
+    var widths = content.widths.slice(), heights = content.heights.slice(), gapX = content.gapX, gapY = content.gapY;
+    // Extra room goes between connected cells, and otherwise into the columns and the rows with areas.
+    if (content.cells && widths.length > 1) gapX += moreW / (widths.length - 1);
+    else widths = widths.map(function (v) { return v + moreW / widths.length; });
+    if (content.cells && heights.length > 1) gapY += moreH / (heights.length - 1);
+    else {
+      var areas = new Set(content.items.filter(function (it) { return it.group; }).map(function (it) { return it.r; }));
+      heights = heights.map(function (v, i) { return areas.size ? v + (areas.has(i) ? moreH / areas.size : 0) : v + moreH / heights.length; });
+    }
+    content.items.forEach(function (it) {
+      placeItem(it, x + d3.sum(widths.slice(0, it.c)) + it.c * gapX, y + d3.sum(heights.slice(0, it.r)) + it.r * gapY,
+        d3.sum(widths.slice(it.c, it.c + it.span)) + (it.span - 1) * gapX, heights[it.r]);
+    });
+  }
+
+  function layoutGrid() {
+    return measure(null).then(function (content) {
+      placeContent(content, 0, 0, content.w, content.h);
+      // The room around the contents of each boundary, so that it stays when blocks are moved.
+      groups.forEach(function (g) {
+        var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, box = g.box;
+        nodes.filter(function (n) { return n.group === g.name; }).map(nodeBox)
+          .concat(groups.filter(function (c) { return c.parent === g.name; }).map(function (c) { return endBox(c.name); }))
+          .forEach(function (b) { x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); });
+        g.inset = { left: x0 - box.x, top: y0 - box.y, right: box.x + box.w - x1, bottom: box.y + box.h - y1 };
+      });
     });
   }
 
@@ -315,25 +494,47 @@
     return (a.y0 + a.y1 <= b.y0 + b.y1) ? ['S', 'N'] : ['N', 'S'];
   }
 
+  // On a wide side, attach opposite the other end instead of in the middle; at least 16 pixels apart.
+  function facing(same, range) {
+    var lowest = range[0] + 12, highest = range[1] - 12, gap = Math.min(16, (highest - lowest) / Math.max(1, same.length - 1));
+    var at = same.map(function (d) {
+      var other = sideRange(d.otherName, d.side);
+      return Math.max(lowest, Math.min(highest, (Math.max(range[0], other[0]) + Math.min(range[1], other[1])) / 2));
+    });
+    for (var i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + gap);
+    for (i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i], highest - (at.length - 1 - i) * gap);
+    return at;
+  }
+
+  // Boundaries that a connector has no business in: it goes around them when it can.
+  function foreignAreas(e) {
+    var around = new Set();
+    [e.source, e.target].forEach(function (end) { for (var g = parentOf(end); g; g = parentOf(g)) around.add(g); });
+    return groups.filter(function (g) { return !around.has(g.name) && (!g.parent || around.has(g.parent)); }).map(function (g) { return endBox(g.name); });
+  }
+
   function routeEdges(list) {
     var ends = [];
     list.forEach(function (e) {
       if (e.source === e.target) return;
       var sides = chooseSides(e);
-      ends.push({ e: e, key: 'start', name: e.source, side: sides[0], other: endBox(e.target) });
-      ends.push({ e: e, key: 'end', name: e.target, side: sides[1], other: endBox(e.source) });
+      ends.push({ e: e, key: 'start', name: e.source, side: sides[0], other: endBox(e.target), otherName: e.target });
+      ends.push({ e: e, key: 'end', name: e.target, side: sides[1], other: endBox(e.source), otherName: e.source });
     });
     d3.group(ends, function (d) { return d.name + '\u0000' + d.side; }).forEach(function (same) {
       var axis = same[0].side === 'E' || same[0].side === 'W' ? 'y' : 'x';
       same.sort(function (a, b) { return (a.other[axis + '0'] + a.other[axis + '1']) - (b.other[axis + '0'] + b.other[axis + '1']) || a.e.idx - b.e.idx; });
+      var range = sideRange(same[0].name, same[0].side), size = range[1] - range[0], middle = (range[0] + range[1]) / 2;
+      var at = size < 110 ? same.map(function (d, i) { return spread(i, same.length, size); }) : facing(same, range).map(function (v) { return v - middle; });
       same.forEach(function (d, i) {
-        d.e[d.key] = { p: portPoint(d.name, d.side, spread(i, same.length, OPTS.iconSize)), side: d.side, alone: same.length === 1 };
+        d.e[d.key] = { p: portPoint(d.name, d.side, at[i]), side: d.side, range: range, alone: same.length === 1 };
       });
     });
     list.forEach(straighten);
     var obstacles = [];
     nodes.forEach(function (n) {
       var b = nodeBox(n);
+      if (n.shape === 'box') { obstacles.push(b); return; }
       obstacles.push({ x0: n.x - n.s / 2, x1: n.x + n.s / 2, y0: b.y0, y1: b.y0 + n.s });
       obstacles.push({ x0: n.x - n.lw / 2, x1: n.x + n.lw / 2, y0: b.y0 + n.s + LABEL_GAP, y1: b.y1 });
     });
@@ -344,7 +545,7 @@
       if (e.at) labels.push(labelBox(e));
     });
     list.forEach(function (e) {
-      e.points = e.source === e.target ? selfLoop(e) : simplify(findRoute(e.start, e.end, obstacles, used, headers));
+      e.points = e.source === e.target ? selfLoop(e) : simplify(findRoute(e.start, e.end, obstacles, used, headers, foreignAreas(e)));
       addSegments(used, e.points);
     });
     // Short connectors have the fewest places for their label, so they choose first.
@@ -356,8 +557,8 @@
   function straighten(e) {
     if (e.source === e.target || NORMAL[e.start.side][0] !== -NORMAL[e.end.side][0]) return;
     var axis = NORMAL[e.start.side][0] ? 'y' : 'x', delta = e.start.p[axis] - e.end.p[axis];
-    if (Math.abs(delta) > OPTS.iconSize / 2 - 8) return;
-    if (e.end.alone) e.end.p[axis] += delta; else if (e.start.alone) e.start.p[axis] -= delta;
+    function reaches(end, value) { return end.alone && value >= end.range[0] + 8 && value <= end.range[1] - 8; }
+    if (reaches(e.end, e.start.p[axis])) e.end.p[axis] += delta; else if (reaches(e.start, e.end.p[axis])) e.start.p[axis] -= delta;
   }
 
   function headerBoxes() {
@@ -370,13 +571,13 @@
   }
 
   function selfLoop(e) {
-    var b = endBox(e.source), n = nodeById.get(e.source), y = n ? n.y : (b.y0 + b.y1) / 2, x = n ? n.x + n.s / 2 : b.x1;
+    var b = endBox(e.source), n = nodeById.get(e.source), y = n ? n.y : (b.y0 + b.y1) / 2, x = n ? n.x + n.iw / 2 : b.x1;
     var top = b.y0 - 22, cx = (b.x0 + b.x1) / 2;
     return [{ x: x, y: y }, { x: b.x1 + 22, y: y }, { x: b.x1 + 22, y: top }, { x: cx, y: top }, { x: cx, y: b.y0 }];
   }
 
   // Shortest right-angled path with few bends (A* over the lines next to the obstacles).
-  function findRoute(from, to, obstacles, used, headers) {
+  function findRoute(from, to, obstacles, used, headers, foreign) {
     function stub(end) { var d = NORMAL[end.side]; return { x: end.p.x + d[0] * STUB, y: end.p.y + d[1] * STUB }; }
     var a = stub(from), b = stub(to);
     var fallback = [from.p, a, NORMAL[from.side][0] ? { x: (a.x + b.x) / 2, y: a.y } : { x: a.x, y: (a.y + b.y) / 2 },
@@ -385,6 +586,7 @@
 
     var xs = [a.x, b.x, (a.x + b.x) / 2], ys = [a.y, b.y, (a.y + b.y) / 2];
     obstacles.forEach(function (o) { xs.push(o.x0 - STUB, o.x1 + STUB); ys.push(o.y0 - STUB, o.y1 + STUB); });
+    foreign.forEach(function (o) { xs.push(o.x0 - 12, o.x1 + 12); ys.push(o.y0 - 12, o.y1 + 12); });
     used.forEach(function (s) {
       if (Math.abs(s[0].x - s[1].x) < 0.5) xs.push(s[0].x - 12, s[0].x + 12); else ys.push(s[0].y - 12, s[0].y + 12);
     });
@@ -407,6 +609,10 @@
       for (i = 0; i < headers.length; i++) {
         var h = headers[i];
         if (hx > h.x0 && lx < h.x1 && hy > h.y0 && ly < h.y1) cost += 80;
+      }
+      for (i = 0; i < foreign.length; i++) {
+        var f = foreign[i];
+        if (hx > f.x0 && lx < f.x1 && hy > f.y0 && ly < f.y1) cost += 3 * (Math.min(hx, f.x1) - Math.max(lx, f.x0) + Math.min(hy, f.y1) - Math.max(ly, f.y0));
       }
       for (i = 0; i < used.length; i++) {
         var p = used[i][0], q = used[i][1];
@@ -588,9 +794,16 @@
     if (!state.showGroups) return;
     groups.forEach(function (g) {
       gGroups.append('rect').attr('x', g.box.x).attr('y', g.box.y).attr('width', g.box.w).attr('height', g.box.h).attr('rx', 3)
-        .attr('fill', g.color).attr('fill-opacity', g.fill).attr('stroke', g.color).attr('stroke-width', 1.5)
+        .attr('fill', g.color).attr('fill-opacity', g.fill).attr('stroke', g.color).attr('stroke-width', isArea(g) ? 1 : 1.5)
+        .attr('stroke-opacity', isArea(g) ? 0.5 : null)
         .attr('stroke-dasharray', g.dash || null);
       var h = gHeaders.append('g').datum(g).attr('class', 'ar-header').attr('transform', 'translate(' + g.box.x + ',' + g.box.y + ')');
+      if (isArea(g)) {
+        h.append('rect').attr('width', headerWidth(g)).attr('height', 30).attr('fill', 'transparent');
+        h.append('text').attr('class', 'ar-label').attr('x', AREA_PAD.side).attr('y', 24)
+          .attr('font-size', state.fontsize + (g.depth ? 0 : 2)).attr('font-weight', 'bold').text(g.label);
+        return;
+      }
       h.append('rect').attr('width', 26).attr('height', 26).attr('rx', 3).attr('fill', g.color);
       drawGlyph(h, g.glyph, 18, 4, 4);
       h.append('text').attr('class', 'ar-header-label').attr('x', 34).attr('y', 18).attr('fill', g.color)
@@ -635,11 +848,33 @@
     if (size.protocol) g.append('text').attr('class', 'ar-label ar-muted').attr('x', x).attr('y', y).attr('text-anchor', 'middle').attr('font-size', size.fs - 1).text(size.protocol);
   }
 
+  // Black or white, whichever is easier to read on `color`.
+  function textOn(color) {
+    var c = d3.rgb(color);
+    if (isNaN(c.r)) return '#fff';
+    var l = [c.r, c.g, c.b].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] > 0.3 ? '#16202b' : '#fff';
+  }
+
+  function drawBox(g, n) {
+    var fs = state.fontsize, ink = textOn(n.color), y = -n.lh / 2 + fs;
+    g.append('rect').attr('class', 'ar-tile').attr('x', -n.w / 2).attr('y', -n.h / 2).attr('width', n.w).attr('height', n.h).attr('rx', 5).attr('fill', n.color);
+    g.append('rect').attr('class', 'ar-focus').attr('x', -n.w / 2 - 4).attr('y', -n.h / 2 - 4).attr('width', n.w + 8).attr('height', n.h + 8)
+      .attr('rx', 9).attr('fill', 'none').attr('stroke-width', 2);
+    n.lines.concat(n.techLine || []).forEach(function (l, i) {
+      var tech = i === n.lines.length;
+      g.append('text').attr('class', 'ar-box-label').attr('y', y).attr('text-anchor', 'middle').attr('fill', ink).attr('fill-opacity', tech ? 0.8 : 1)
+        .attr('font-size', tech ? fs - 2 : fs).attr('font-weight', tech ? 'normal' : 'bold').text(l);
+      y += fs + 3;
+    });
+  }
+
   function drawNodes() {
     gNodes.selectAll('*').remove();
     var fs = state.fontsize;
     nodes.forEach(function (n) {
       var icon = DATA.icons[n.icon], g = gNodes.append('g').datum(n).attr('class', 'ar-node');
+      if (n.shape === 'box') { drawBox(g, n); return; }
       if (icon.image) {
         g.append('rect').attr('x', -n.s / 2).attr('y', -n.s / 2).attr('width', n.s).attr('height', n.s).attr('rx', n.s * 0.16)
           .attr('class', icon.plate ? 'ar-plate' : null).attr('fill', 'transparent');
@@ -722,9 +957,10 @@
     }
     function byHand() {
       nodes.forEach(function (n) { if (n.pos) { n.x = n.pos[0]; n.y = n.pos[1]; } });
-      state.manual = true;
+      state.manual = !DATA.grid || placed;
       groupBoxes(); edges.forEach(function (e) { e.points = null; }); routeEdges(edges); draw();
     }
+    if (DATA.grid) return layoutGrid().then(function () { if (token === renderToken) byHand(); });
     if (nodes.every(function (n) { return n.pos; })) { byHand(); return Promise.resolve(); }
     if (cells) { layoutCells(); byHand(); return Promise.resolve(); }
     return layoutElk().then(function () {
@@ -934,7 +1170,7 @@
       state.direction = button.getAttribute('data-direction');
       document.querySelectorAll('[data-direction]').forEach(function (b) { b.classList.toggle('active', b === button); });
       // A new direction is a new automatic layout.
-      nodes.forEach(function (n) { n.pos = n.row = n.col = null; });
+      nodes.forEach(function (n) { n.pos = null; if (!DATA.grid) n.row = n.col = null; });
       render().then(function () { fit(true); });
     });
   });

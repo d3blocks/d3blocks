@@ -361,3 +361,106 @@ def test_architecture_icons_are_complete():
         {"color", "dash", "fill", "glyph"} <= set(style)
         for style in BOUNDARIES.values()
     )
+
+
+# %% Boxes, areas and columns
+def _grid(**options):
+    with _diagram(columns=2, **options) as d:
+        with blocks.Area("Drivers", color="#aa5500", columns=2, span=2) as drivers:
+            one = blocks.Box("One", span=2)
+            with blocks.Cloud("Nested"):
+                blocks.Box("Two", color="#123456")
+        with blocks.Area("Model") as model:
+            blocks.Server("Three")
+        four = blocks.Box("Four")
+        drivers >> model
+        one >> four
+    return d
+
+
+def _payload(html):
+    text = re.search(r'id="ar-data"[^>]*>(.*?)</script>', html, re.S).group(1)
+    return json.loads(text.replace("<\\/", "</"))
+
+
+def test_architecture_boxes_and_areas():
+    data = _payload(_grid().html)
+    nodes = {n["name"]: n for n in data["nodes"]}
+    groups = {g["name"]: g for g in data["groups"]}
+    assert (data["grid"], data["columns"]) == (True, 2)
+    # A box takes the colour of the closest area, also through another boundary.
+    assert (nodes["One"]["shape"], nodes["One"]["color"]) == ("box", "#aa5500")
+    assert nodes["Two"]["color"] == "#123456"
+    assert nodes["Three"]["shape"] == "icon"
+    assert nodes["Four"]["color"] == Architecture.BOX_COLOR
+    assert (groups["Drivers"]["columns"], groups["Drivers"]["span"]) == (2, 2)
+    assert nodes["One"]["span"] == 2
+    # Blocks and boundaries keep the order in which they were written.
+    order = sorted([*nodes.values(), *groups.values()], key=lambda x: x["order"])
+    assert [x["name"] for x in order] == [
+        "Drivers",
+        "One",
+        "Nested",
+        "Two",
+        "Model",
+        "Three",
+        "Four",
+    ]
+
+
+def test_architecture_without_columns_is_not_a_grid():
+    with _diagram() as d:
+        blocks.Box("One") >> blocks.Box("Two")
+    assert _payload(d.html)["grid"] is False
+
+
+def test_architecture_columns_from_dataframes():
+    df = pd.DataFrame({"source": ["a"], "target": ["g"]})
+    html = D3Blocks(frame=False, support=None).architecture(
+        df,
+        nodes={"a": {"shape": "box"}, "b": {"group": "g", "row": 1, "col": 2}},
+        groups={"g": {"type": "area", "fill": 0.4, "order": -1}},
+        columns=1,
+        filepath=None,
+        showfig=False,
+        return_html=True,
+    )
+    data = _payload(html)
+    assert data["groups"][0]["fill"] == 0.4
+    assert data["groups"][0]["order"] == -1
+    assert [(n["row"], n["col"]) for n in data["nodes"]] == [(None, None), (1, 2)]
+
+
+@pytest.mark.parametrize(
+    "node, group, message",
+    [
+        ({"shape": "star"}, {}, "shape"),
+        ({"span": 0}, {}, "span"),
+        ({}, {"columns": 1.5}, "columns"),
+        ({}, {"fill": 2}, "fill"),
+    ],
+)
+def test_architecture_grid_errors(node, group, message):
+    df = pd.DataFrame({"source": ["a"], "target": ["b"]})
+    with pytest.raises(ValueError, match=message):
+        D3Blocks(frame=False, support=None).architecture(
+            df,
+            nodes={"a": {"group": "g", **node}},
+            groups={"g": group},
+            filepath=None,
+            showfig=False,
+        )
+
+
+def test_architecture_grid_cells_are_per_boundary():
+    def draw(second):
+        with _diagram(columns=1):
+            with blocks.Area("A"):
+                blocks.Box("One", row=0, col=0)
+            with blocks.Area("B"):
+                blocks.Box("Two", row=0, col=0)
+                blocks.Box("Three", row=0, col=second)
+
+    draw(1)
+    with pytest.raises(ValueError, match="share row"):
+        draw(0)

@@ -69,6 +69,34 @@ The same diagram from a DataFrame of connections. Only ``source`` and ``target``
 	)
 
 
+Enterprise and capability maps
+******************************
+
+``Box`` is text in a coloured box and ``Area`` a tinted area with a title. With ``columns``, the diagram and
+each area arrange their contents in a grid, and areas stretch to line up. Areas can be connected like blocks.
+
+.. code:: python
+
+	from d3blocks.architecture.blocks import Area, Box, Diagram
+
+	with Diagram("Capability map", columns=2, support=None):
+	    with Area("Customer", color="#3a6ea5", columns=2) as customer:
+	        Box("Marketing")
+	        Box("Sales")
+	    with Area("Operations", color="#2f7d7a", columns=2) as operations:
+	        Box("Planning")
+	        Box("Delivery")
+	    Box("Technology", span=2)
+	    customer >> operations
+
+* ``span=2`` covers two columns; ``row`` and ``col`` choose the cell within an area.
+* An area without ``columns`` is laid out automatically when its contents are connected, and stacked otherwise.
+* A box takes the colour of its area. Icons and boxes can be mixed.
+
+In DataFrame input, use ``shape="box"`` for nodes, ``type="area"`` for groups, and ``columns`` for both the
+groups and ``d3.architecture``. See ``examples/architecture_enterprise.py`` for a complete diagram.
+
+
 Vendor icons
 ************
 

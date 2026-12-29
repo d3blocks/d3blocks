@@ -247,6 +247,7 @@ body.light { --ar-edge: #55606e; }
 .ar-glyph { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 /* Vendor icons are made for a light background. */
 body:not(.light) .ar-plate { fill: #f2f4f7; }
+.ar-box-label { pointer-events: none; user-select: none; }
 .ar-node { cursor: move; }
 .ar-focus { stroke: transparent; }
 .ar-on .ar-focus { stroke: var(--accent); }
