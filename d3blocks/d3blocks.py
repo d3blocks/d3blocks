@@ -33,6 +33,7 @@ try:
     import d3blocks.flowgraph.Flowgraph as Flowgraph
     import d3blocks.sequence.Sequence as Sequence
     import d3blocks.erd.Erd as Erd
+    import d3blocks.architecture.Architecture as Architecture
     import d3blocks.maps.Maps as Maps
     import d3blocks.utils as utils
 except:
@@ -55,6 +56,7 @@ except:
     import flowgraph.Flowgraph as Flowgraph
     import sequence.Sequence as Sequence
     import erd.Erd as Erd
+    import architecture.Architecture as Architecture
     import maps.Maps as Maps
     import utils
     # #####################################################
@@ -3408,6 +3410,178 @@ class D3Blocks():
         elif return_html:
             return html
 
+    def architecture(self,
+                     df,
+                     nodes=None,
+                     groups=None,
+                     positions=None,
+                     direction: str = 'LR',
+                     icon_size: int = 56,
+                     snap: bool = True,
+                     show_edge_labels: bool = True,
+                     show_groups: bool = True,
+                     show_title: bool = True,
+                     show_legend: bool = True,
+                     animate: bool = True,
+                     font: dict = {'size': 13},
+                     title: str = 'Architecture - D3blocks',
+                     subtitle: str = None,
+                     filepath: str = 'architecture.html',
+                     figsize=[None, None],
+                     showfig: bool = True,
+                     overwrite: bool = True,
+                     notebook: bool = False,
+                     save_button: bool = True,
+                     show_side_panel: bool = True,
+                     show_top_panel: bool = True,
+                     dark_mode=True,
+                     color_background=None,
+                     return_html: bool = False,
+                     reset_properties: bool = True):
+        """Architecture block: system and cloud architecture diagrams.
+
+        Components are service icons with a name and technology, placed in typed boundaries (cloud, region, VPC,
+        subnet, ...) and connected by right-angled connectors with protocols and numbered steps. The first layout is
+        automatic. Nodes and boundaries (by their header) can be dragged, and the positions can be saved and reused.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Connections, one per row.
+                * 'source', 'target': (required) names of nodes or groups.
+                * 'label': what is exchanged.
+                * 'protocol': shown below the label, such as 'HTTPS/443'.
+                * 'step': number of the step in the request flow.
+                * 'kind': 'sync' (default), 'async', 'data', 'security' or 'operations'; sets the line style and legend.
+                * 'color': overrides the colour of the kind.
+                * 'bidirectional': True for an arrow head on both ends.
+        nodes : dict or pd.DataFrame, (default: None)
+            Attributes per node, as {name: {...}} or a DataFrame with the column 'name'.
+                * 'label': text below the icon (default: the name).
+                * 'tech': technology, shown below the label.
+                * 'icon': name of a bundled icon or the path of an image file (svg, png, jpg, webp, gif), which is
+                  embedded in the HTML. Bundled: see d3blocks.architecture.icons.ICONS. With the diagrams package
+                  installed also a vendor icon, such as 'aws.compute.EC2'.
+                * 'group': boundary that contains the node.
+                * 'color': colour of the icon tile.
+                * 'tooltip': replaces the default tooltip.
+                * 'row', 'col': cell in a grid; used when every node has both.
+        groups : dict or pd.DataFrame, (default: None)
+            Boundaries, as {name: {...}}.
+                * 'label': text in the header (default: the name).
+                * 'type': 'cloud', 'region', 'zone', 'vpc', 'public_subnet', 'private_subnet' (or 'subnet'), 'cluster',
+                  'security', 'onprem' or 'system' (default).
+                * 'parent': boundary that contains this one.
+                * 'color': overrides the colour of the type.
+        positions : dict or str, (default: None)
+            Centre of the icons as {name: [x, y]}, or the JSON file saved with the Positions button.
+        direction : str, (default: 'LR')
+            Main direction of the automatic layout: 'LR', 'TB', 'RL' or 'BT'.
+        icon_size : int, (default: 56)
+            Size of the icons in pixels.
+        snap : bool, (default: True)
+            Snap dragged nodes to a grid.
+        show_edge_labels : bool, (default: True)
+            Show the label and protocol of the connections. Step numbers are always shown.
+        show_groups : bool, (default: True)
+            Show the boundaries.
+        show_title : bool, (default: True)
+            Show the title and subtitle above the diagram.
+        show_legend : bool, (default: True)
+            Show the legend of connection kinds below the diagram.
+        animate : bool, (default: True)
+            Move packets along the connections. Off when the operating system asks for reduced motion.
+            Numbered steps can always be played with the 'Play flow' button in the top bar.
+        font : dict, (default: {'size': 13})
+            Font size of the labels.
+        title : str, (default: 'Architecture - D3blocks')
+            Title of the page and diagram.
+        subtitle : str, (default: None)
+            Second line, for example the environment, version and date.
+        filepath : str, (default: 'architecture.html')
+            File path to save the output. None: do not write a file.
+        figsize : list, (default: [None, None])
+            Width and height in pixels. None: full window.
+        showfig : bool, (default: True)
+            Open the chart in the browser.
+        overwrite : bool, (default: True)
+            Overwrite an existing file.
+        notebook : bool, (default: False)
+            Show the chart in a notebook.
+        save_button : bool, (default: True)
+            Show the SVG and PNG buttons.
+        show_side_panel : bool, (default: True)
+            Show the left side panels (Export / Save, Layout, Display).
+        show_top_panel : bool, (default: True)
+            Show the top bar (logo, search, fit, theme).
+        dark_mode : bool or 'auto', (default: True)
+            Initial theme; the theme button switches at runtime in every mode.
+                * True: start in the dark theme.
+                * False: start in the light theme.
+                * 'auto': follow the operating system theme until the theme button is used.
+        color_background : list of str, str, or None, (default: None)
+            Backgrounds of the page and panels as ``[dark_hex, light_hex]``, or a named theme.
+        return_html : bool, (default: False)
+            Return the HTML.
+        reset_properties : bool, (default: True)
+            Reset the node properties at each run.
+
+        Returns
+        -------
+        d3.node_properties: dict or DataFrame
+            Editable node attributes.
+        d3.edge_properties: DataFrame
+            Editable connections.
+        d3.config: dict
+            Configuration, including the groups and positions.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> from d3blocks import D3Blocks
+        >>>
+        >>> df = pd.DataFrame({
+        >>>     'source': ['web', 'api', 'api'],
+        >>>     'target': ['api', 'db', 'bus'],
+        >>>     'label': ['Place order', 'Store order', 'OrderPlaced'],
+        >>>     'protocol': ['HTTPS/443', 'TCP/5432', ''],
+        >>>     'kind': ['sync', 'data', 'async'],
+        >>> })
+        >>> nodes = {
+        >>>     'web': {'label': 'Web shop', 'tech': 'React', 'icon': 'browser'},
+        >>>     'api': {'label': 'Orders API', 'tech': 'FastAPI', 'icon': 'container', 'group': 'private'},
+        >>>     'db': {'label': 'Orders', 'tech': 'PostgreSQL 17', 'icon': 'database', 'group': 'private'},
+        >>>     'bus': {'label': 'Event bus', 'icon': 'eventbus', 'group': 'cloud'},
+        >>> }
+        >>> groups = {
+        >>>     'cloud': {'label': 'Production account', 'type': 'cloud'},
+        >>>     'private': {'label': 'Private subnet', 'type': 'private_subnet', 'parent': 'cloud'},
+        >>> }
+        >>> d3 = D3Blocks(frame=False)
+        >>> d3.architecture(df, nodes=nodes, groups=groups, title='Order service')
+        >>>
+        >>> # Reuse positions that were saved in the browser
+        >>> d3.architecture(df, nodes=nodes, groups=groups, positions='Order_service_positions.json')
+
+        """
+        self._clean(clean_config=reset_properties, logger=logger)
+        self.chart = set_chart_func('Architecture', logger)
+        self.config = self.chart.set_config(
+            config=self.config, font=font, title=title, subtitle=subtitle, filepath=filepath, figsize=figsize,
+            showfig=showfig, overwrite=overwrite, notebook=notebook, groups=groups, positions=positions,
+            direction=direction, icon_size=icon_size, snap=snap, show_edge_labels=show_edge_labels,
+            show_groups=show_groups, show_title=show_title, show_legend=show_legend, animate=animate,
+            color_background=color_background, dark_mode=dark_mode, save_button=save_button,
+            show_side_panel=show_side_panel, show_top_panel=show_top_panel,
+            reset_properties=reset_properties, logger=logger,
+        )
+        if self.config['reset_properties'] or (not hasattr(self, 'node_properties')):
+            self.set_node_properties(df, nodes=nodes, groups=groups, logger=logger)
+        self.set_edge_properties(df, logger=logger)
+        html = self.show()
+        if return_html:
+            return html
+
     def sequence(
         self,
         df,
@@ -4913,7 +5087,7 @@ def set_chart_func(chart=None, logger=None):
     if chart is not None:
         if logger is not None: logger.info('Initializing [%s]' %(chart))
         chart = str.capitalize(chart)
-        if np.isin(chart, ['RadialGraph', 'Maps', 'Chord', 'Sankey', 'Timeseries', 'Violin', 'Movingbubbles', 'Scatter', 'Heatmap', 'Matrix', 'Treemap', 'Tree', 'Circlepacking', 'Radialgraph', 'Flowgraph', 'Sequence', 'Erd']):
+        if np.isin(chart, ['RadialGraph', 'Maps', 'Chord', 'Sankey', 'Timeseries', 'Violin', 'Movingbubbles', 'Scatter', 'Heatmap', 'Matrix', 'Treemap', 'Tree', 'Circlepacking', 'Radialgraph', 'Flowgraph', 'Sequence', 'Erd', 'Architecture']):
             chart=eval(chart)
         else:
             if logger is not None: logger.info('%s is not yet implemented in such manner.' %(chart))

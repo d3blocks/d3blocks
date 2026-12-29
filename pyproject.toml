@@ -51,6 +51,10 @@ dependencies = [
 ]
 
 
+[project.optional-dependencies]
+# Vendor icons (AWS, Azure, GCP, Kubernetes, ...) for the architecture block.
+icons = ["diagrams"]
+
 [project.urls]
 Homepage = "https://d3blocks.github.io/d3blocks"
 Download = "https://github.com/d3blocks/d3blocks/archive/{version}.tar.gz"
