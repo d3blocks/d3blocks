@@ -74,6 +74,8 @@ class Diagram:
         Open the diagram in the browser.
     support : str or None, optional
         Passed to D3Blocks; None removes the support text from the page.
+    verbose : str, (default: 'info')
+        Passed to D3Blocks; 'error' hides the progress messages.
     **options
         Any other argument of ``D3Blocks.architecture``: direction, subtitle, positions, dark_mode, animate, ...
 
@@ -87,7 +89,13 @@ class Diagram:
     """
 
     def __init__(
-        self, title="Architecture", filepath="", show=True, support="text", **options
+        self,
+        title="Architecture",
+        filepath="",
+        show=True,
+        support="text",
+        verbose="info",
+        **options,
     ):
         self.title = title
         self.filepath = (
@@ -97,6 +105,7 @@ class Diagram:
         )
         self.show = show
         self.support = support
+        self.verbose = verbose
         self.options = options
         self.nodes, self.groups, self.edges = {}, {}, []
         self.d3 = self.html = None
@@ -121,7 +130,7 @@ class Diagram:
         from ..d3blocks import D3Blocks
 
         df, nodes, groups = self.tables()
-        self.d3 = D3Blocks(frame=False, support=self.support)
+        self.d3 = D3Blocks(frame=False, support=self.support, verbose=self.verbose)
         self.html = self.d3.architecture(
             df,
             nodes=nodes,

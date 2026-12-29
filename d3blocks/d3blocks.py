@@ -3579,6 +3579,11 @@ class D3Blocks():
         >>> # Reuse positions that were saved in the browser
         >>> d3.architecture(df, nodes=nodes, groups=groups, positions='Order_service_positions.json')
 
+        References
+        ----------
+        * https://d3blocks.github.io/d3blocks/pages/html/Architecture.html
+        * https://raw.githack.com/d3blocks/d3blocks/main/docs/figs/architecture/architecture.html
+
         """
         self._clean(clean_config=reset_properties, logger=logger)
         self.chart = set_chart_func('Architecture', logger)

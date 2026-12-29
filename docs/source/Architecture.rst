@@ -4,6 +4,16 @@ Architecture
 .. automethod:: d3blocks.d3blocks.D3Blocks.architecture
 
 
+Example
+*******
+
+.. raw:: html
+
+    <iframe src="https://raw.githack.com/d3blocks/d3blocks/main/docs/figs/architecture/architecture.html" height="600px" width="100%", frameBorder="0"></iframe>
+
+More in the notebook ``notebooks/architecture.ipynb``.
+
+
 Playground
 **********
 
