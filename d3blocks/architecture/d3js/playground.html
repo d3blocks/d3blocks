@@ -283,7 +283,10 @@ aside > div:first-child { padding: 10px; }
   function theme(dark) {
     document.documentElement.classList.toggle('dark', dark);
     var body = frame && frame.contentDocument.body;
-    if (body && body.classList.contains('light') === dark) frame.contentDocument.getElementById('themeBtn').click();
+    if (!body || body.classList.contains('light') !== dark) return;
+    // Without a top panel, the diagram has no theme button.
+    var button = frame.contentDocument.getElementById('themeBtn');
+    if (button) button.click(); else body.classList.toggle('light', !dark);
   }
   theme(store('-theme') ? store('-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   $('theme').addEventListener('click', function () { var dark = !document.documentElement.classList.contains('dark'); theme(dark); store('-theme', dark ? 'dark' : 'light'); });
