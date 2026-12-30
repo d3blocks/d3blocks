@@ -25,7 +25,7 @@ python -c "from d3blocks import D3Blocks; d3 = D3Blocks(); df = d3.import_exampl
 ## Code architecture
 
 1. **`d3blocks.py`** — `D3Blocks` class: chart methods, `import_example`, `set_node_properties` / `set_edge_properties`, `show`, HTML return paths.
-2. **Per-chart packages** — e.g. `scatter/`, `chord/`, `sankey/`, `d3graph/`, `radialgraph/`, `elasticgraph/`, `flowgraph/`, `heatmap/`, `matrix/`, `tree/`, `treemap/`, `circlepacking/`, `maps/`, `timeseries/`, `movingbubbles/`, `violin/`, `particles/`, `imageslider/`, `sequence/`, `erd/`, each with a Python module and `d3js/` assets.
+2. **Per-chart packages** — e.g. `scatter/`, `chord/`, `sankey/`, `d3graph/`, `radialgraph/`, `elasticgraph/`, `flowgraph/`, `heatmap/`, `matrix/`, `tree/`, `treemap/`, `circlepacking/`, `maps/`, `timeseries/`, `movingbubbles/`, `violin/`, `particles/`, `imageslider/`, `sequence/`, `erd/`, `architecture/`, each with a Python module and `d3js/` assets.
 3. **`utils.py`** — preprocessing, paths, HTML write, colour backgrounds, shared helpers.
 4. **`_shared/`** (when present) — template env, theme, panel conventions shared by modern charts.
 5. **`streamlit/`** — minimal Streamlit demos (`showfig=False`, `return_html=True`, `st.iframe`).
@@ -45,6 +45,7 @@ Charts expose a consistent surface where possible: `filepath`, `figsize`, `showf
 | Matrix | `heatmap`, `matrix` | matrix DataFrame or network sample |
 | Geo / time | `maps`, `timeseries`, `movingbubbles` | lon/lat; datetime + series; datetime/sample_id/state |
 | Diagrams | `flowgraph`, `sequence`, `erd` | edge list and/or Mermaid |
+| Architecture | `architecture` | edge list + node/group dicts, or `d3blocks.architecture.blocks` |
 | Other | `particles`, `imageslider` | text string; before/after image paths |
 
 Confirm live signatures with:
@@ -57,7 +58,7 @@ Some builds may omit newer methods (e.g. `sequence`, `erd`); check `hasattr(D3Bl
 
 ## Key methods
 
-- Chart methods: `scatter`, `violin`, `chord`, `sankey`, `d3graph`, `elasticgraph`, `radialgraph`, `heatmap`, `matrix`, `tree`, `treemap`, `circlepacking`, `maps`, `timeseries`, `movingbubbles`, `flowgraph`, `sequence`, `erd`, `particles`, `imageslider`, …
+- Chart methods: `scatter`, `violin`, `chord`, `sankey`, `d3graph`, `elasticgraph`, `radialgraph`, `heatmap`, `matrix`, `tree`, `treemap`, `circlepacking`, `maps`, `timeseries`, `movingbubbles`, `flowgraph`, `sequence`, `erd`, `architecture`, `particles`, `imageslider`, …
 - `import_example(name, ...)` — load sample data (`energy`, `stormofswords`, `cancer`, `climate`, `surfspots`, `random_time`, `southern_nebula_internet`, …)
 - `set_node_properties` / `set_edge_properties` — then `show()` for property-edit workflows
 - `show()` — open browser or continue the configured chart

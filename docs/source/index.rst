@@ -69,6 +69,7 @@ Contents
    elasticgraph
    Radialgraph
    Flowgraph
+   Architecture
    Sequence
    ERD
    Sankey

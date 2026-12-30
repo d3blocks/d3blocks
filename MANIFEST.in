@@ -17,5 +17,6 @@ include d3blocks/radialgraph/d3js/*
 include d3blocks/flowgraph/d3js/*
 include d3blocks/sequence/d3js/*
 include d3blocks/erd/d3js/*
+include d3blocks/architecture/d3js/*
 include d3blocks/_shared/d3js/*
 include d3blocks/*

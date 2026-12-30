@@ -19,6 +19,7 @@ D3Blocks is a Python library for interactive D3.js charts from Python. Output is
 - Exploratory plots (scatter, violin), flows (chord, sankey), networks (d3graph, elasticgraph, radialgraph)
 - Hierarchies (tree, treemap, circlepacking), matrices (heatmap, matrix), maps, timeseries / movingbubbles
 - Diagrams from Mermaid or tables (flowgraph, sequence, erd)
+- System, cloud and enterprise architecture diagrams (architecture)
 - Imageslider, particles, or Streamlit / notebook embeds of any of the above
 - Customizing node/edge properties on an existing D3Blocks chart
 
@@ -46,6 +47,7 @@ For the full set of charts this skill documents, list `references/*.md` and `exa
 | Variables over time | `timeseries` |
 | Mermaid `sequenceDiagram` | `sequence` |
 | Mermaid `erDiagram` / schema | `erd` |
+| Components, services, cloud or enterprise architecture | `architecture` |
 | Distributions across groups | `violin` |
 
 To convert *all* the Mermaid diagrams in a repository's docs at once, use the
@@ -84,6 +86,7 @@ Ask which columns matter for the question they care about. Map answers to roles 
 | Geo points | lon, lat | `maps` |
 | Country choropleth | country name list | `maps` (`country_names`) |
 | Process / diagram text | Mermaid or edge list | `flowgraph`, `sequence`, `erd` |
+| Show how systems fit together | Components + connections | `architecture` |
 
 If they are unsure, propose a short column mapping from the preview (“`A` → source, `B` → target, `C` → weight”) and ask them to confirm or correct it.
 
@@ -131,6 +134,7 @@ Skip steps 1–3 only when the user already supplied path, columns, and an expli
 - **Imageslider**: `img_before`, `img_after` (or `import_example('southern_nebula_internet')`).
 - **Sequence**: messages (`source`/`target`/`label`/`style`) or Mermaid `sequenceDiagram`. Confirm `D3Blocks.sequence` with pydoc.
 - **ERD**: relationships + cardinalities or Mermaid `erDiagram`. Confirm `D3Blocks.erd` with pydoc.
+- **Architecture**: components, boundaries and connections; tables or diagram as code. Confirm `D3Blocks.architecture` with pydoc.
 - **Sankey**: left-to-right stages; tune `node=` / `link=` dicts. **Chord**: circular category flows.
 - **Tree**: hierarchy diagram; **treemap**: nested rectangles (`value='size'|'count'`).
 - **Radialgraph**: optional `center` (node name) or auto highest-degree; prefer over `d3graph` when exploring *around a focus*.

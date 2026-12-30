@@ -20,6 +20,7 @@ STANDALONE = sorted(
 OPTIONAL_METHODS = {
     "sequence_advanced.py": "sequence",
     "erd_advanced.py": "erd",
+    "architecture_advanced.py": "architecture",
 }
 
 
