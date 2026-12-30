@@ -25,6 +25,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import tokenize
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -194,6 +195,23 @@ def _offsets(code):
     return index
 
 
+def _code_end(code):
+    """Index after the last character of `code` that is not a comment or white space.
+
+    Works for code that stops halfway, such as a single line or an open bracket.
+    """
+    starts, end = [0], 0
+    for line in code.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(code).readline):
+            if token.type != tokenize.COMMENT and token.string.strip():
+                end = starts[token.end[0] - 1] + token.end[1]
+    except (tokenize.TokenError, SyntaxError):
+        pass  # The code stops halfway; the tokens before that count.
+    return end
+
+
 def add_import(code, name):
     """Import `name` from the blocks module, extending an import that is already there."""
     try:
@@ -258,7 +276,8 @@ def add_block(code, block, line):
         line = last
     before = lines[line - 1] if line else ""
     indent = re.match(r"\s*", before).group()
-    if before.rstrip().endswith(":"):
+    header = before.strip()
+    if header[: _code_end(header)].endswith(":"):
         indent += "    "
 
     name = block.rpartition(".")[2]
@@ -322,10 +341,13 @@ def set_positions(code, positions):
                 + 1
             )
             body = "%s\n%s    %s" % (code[:start], indent, body[start:].strip())
-        comma = "" if body.endswith((",", "(")) else ","
-        changed = "%s%s\n%s    positions=%s,\n%s%s" % (
-            body,
+        # The comma goes before a comment that follows the last argument.
+        last = _code_end(body)
+        comma = "" if body[:last].endswith((",", "(")) else ","
+        changed = "%s%s%s\n%s    positions=%s,\n%s%s" % (
+            body[:last],
             comma,
+            body[last:],
             indent,
             value,
             indent,

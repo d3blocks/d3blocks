@@ -129,11 +129,33 @@ def test_playground_add_block(server):
 
 
 @pytest.mark.parametrize(
+    "header, indent",
+    [
+        ('with Cloud("P"):  # boundary', 8),
+        ('with Cloud("# P"):', 8),
+        ('x = Service("P")  # note:', 4),
+    ],
+)
+def test_playground_add_block_below_comment(header, indent):
+    code = 'with Diagram("x"):\n    %s\n' % header
+    if indent == 8:
+        code += '        a = Service("a")\n'
+    code, line = pg.add_block(code, "Service", 2)
+    added = code.splitlines()[line - 1]
+    assert added == " " * indent + 'service = Service("Service")'
+    ast.parse(code)
+
+
+@pytest.mark.parametrize(
     "call",
     [
         'Diagram("é")',
         'Diagram(\n    "é",\n    **options,\n)',
         'd3.architecture(df, positions={"a": [0, 0]}, title="é")',
+        'Diagram(\n    "é"  # title\n)',
+        'Diagram(\n    "é",  # title, with a comma\n    # and more\n)',
+        'Diagram(\n    ("# é")  # title\n)',
+        "Diagram(  # nothing yet\n)",
     ],
 )
 def test_playground_set_positions(call):
