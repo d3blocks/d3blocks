@@ -119,7 +119,8 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
     """
     df = _check_edges(df)
     attributes = _to_records(nodes, "nodes")
-    boundaries = set(_to_records(groups, "groups"))
+    given_groups = _to_records(groups, "groups")
+    boundaries = set(given_groups)
     clash = sorted(boundaries & set(attributes))
     if clash:
         raise ValueError("architecture: %s used as both a node and a group." % clash)
@@ -128,6 +129,9 @@ def set_node_properties(df=None, nodes=None, groups=None, logger=None, **kwargs)
     # Boundaries that are only mentioned by a node or as a parent.
     boundaries |= {
         str(a["group"]) for a in attributes.values() if a.get("group") is not None
+    }
+    boundaries |= {
+        str(g["parent"]) for g in given_groups.values() if g.get("parent") is not None
     }
     for source, target in zip(df["source"], df["target"]):
         names += [source, target]
@@ -209,7 +213,7 @@ def show(df, **kwargs):
     node_properties = _node_properties_to_dict(kwargs.get("node_properties"))
     config = update_config(kwargs, logger).copy()
     data = prepare_data(df, node_properties, config, logger=logger)
-    X = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    X = _script_json(data)
     config["logo_base64"] = set_logo(filepath=config.get("logo"))
     config["has_steps"] = any(e["step"] for e in data["edges"])
     return write_html(X, config, logger)
@@ -349,6 +353,11 @@ def prepare_data(df, node_properties, config, logger=None):
     }
 
 
+def _script_json(value):
+    """JSON for a script element; an escaped '<' can not open or close a tag or comment."""
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+
+
 def write_html(X, config, logger=None):
     """Write the html.
 
@@ -384,7 +393,7 @@ def write_html(X, config, logger=None):
     }
     content = {
         "json_data": X,
-        "options": json.dumps(options).replace("</", "<\\/"),
+        "options": _script_json(options),
         "direction": options["direction"],
         "hasSteps": config.get("has_steps", False),
         "TITLE": html_escape(str(config["title"])),

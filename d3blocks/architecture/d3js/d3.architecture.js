@@ -379,8 +379,16 @@
   function measureGrid(items, columns, cells, inner, busy) {
     function ranks(key) { return Array.from(new Set(items.map(function (it) { return it.of[key]; }))).sort(d3.ascending); }
     if (cells) {
-      var rows = ranks('row'), cols = ranks('col');
-      items.forEach(function (it) { it.r = rows.indexOf(it.of.row); it.c = cols.indexOf(it.of.col); it.span = Math.min(it.of.span || 1, cols.length - it.c); });
+      var rows = ranks('row'), cols = ranks('col'), last = cols[cols.length - 1];
+      // Columns that are only covered by a span count too, up to the last one in use.
+      items.forEach(function (it) {
+        for (var i = 1; i < (it.of.span || 1) && it.of.col + i < last; i++) if (cols.indexOf(it.of.col + i) < 0) cols.push(it.of.col + i);
+      });
+      cols.sort(d3.ascending);
+      items.forEach(function (it) {
+        it.r = rows.indexOf(it.of.row); it.c = cols.indexOf(it.of.col);
+        it.span = cols.filter(function (c) { return c >= it.of.col && c < it.of.col + (it.of.span || 1); }).length;
+      });
     } else {
       var r = 0, c = 0;
       items.forEach(function (it) {
@@ -1008,13 +1016,14 @@
     // One plain line for every relationship needs no explanation, unless it was given a text.
     if (kinds.length === 1 && kinds[0] === 'relation' && !DATA.kinds.relation.named) kinds = [];
     if (state.showLegend && kinds.length) {
-      var x = left, y = y1 + 36;
+      var x = left, y = y1 + 36, limit = Math.max(x1, left + 300);
       kinds.forEach(function (k) {
         var kind = DATA.kinds[k], color = kind.color || 'var(--ar-edge)', w = textWidth(kind.label, fs - 1);
-        if (x > left && x + 44 + w > Math.max(x1, left + 300)) { x = left; y += 22; }
+        if (x > left && x + 44 + w > limit) { x = left; y += 22; }
         gChrome.append('path').attr('d', 'M' + x + ',' + y + 'h26').attr('stroke-width', 1.7).attr('stroke-dasharray', kind.dash || null).style('stroke', color);
         gChrome.append('path').attr('d', 'M' + (x + 35) + ',' + y + 'l-9,-4.5v9Z').style('fill', color);
         gChrome.append('text').attr('class', 'ar-label ar-muted').attr('x', x + 43).attr('y', y + (fs - 1) * 0.35).attr('font-size', fs - 1).text(kind.label);
+        x1 = Math.max(x1, x + 43 + w);
         x += 43 + w + 26;
       });
       y1 = y + 10;

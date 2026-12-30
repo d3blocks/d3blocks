@@ -487,3 +487,25 @@ def test_architecture_legend_texts():
     with pytest.raises(ValueError, match="unknown kind"):
         with _diagram(legend={"nope": "x"}):
             blocks.Box("One") >> blocks.Box("Two")
+
+
+def test_architecture_text_can_not_break_out_of_script_elements():
+    text = "<!--<script></script>"
+    _, html = _render(nodes={"api": {"label": text}}, title=text, subtitle=text)
+    for name in ("data", "options"):
+        start = html.index('id="ar-%s">' % name) + len('id="ar-%s">' % name)
+        assert "<" not in html[start : html.index("</script>", start)]
+    labels = {n["name"]: n["label"] for n in _tag(html, "data")["nodes"]}
+    assert labels["api"] == text
+    assert _tag(html, "options")["title"] == text
+
+
+def test_architecture_connection_to_implicit_parent():
+    _, html = _render(
+        pd.DataFrame({"source": ["cloud"], "target": ["ext"]}),
+        nodes={"api": {"group": "private"}},
+        groups={"private": {"parent": "cloud"}},
+    )
+    data = _tag(html, "data")
+    assert {n["name"] for n in data["nodes"]} == {"api", "ext"}
+    assert {g["name"] for g in data["groups"]} == {"cloud", "private"}
