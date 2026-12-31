@@ -36,6 +36,7 @@ try:
     import d3blocks.architecture.Architecture as Architecture
     import d3blocks.maps.Maps as Maps
     import d3blocks.utils as utils
+    from d3blocks._shared import add_panel_toggle
 except:
     # ###################### DEBUG ONLY ###################
     from elasticgraph.elasticgraph import Elasticgraph
@@ -59,11 +60,24 @@ except:
     import architecture.Architecture as Architecture
     import maps.Maps as Maps
     import utils
+    from _shared import add_panel_toggle
     # #####################################################
 
 logger = logging.getLogger(__name__)
 if not logger.hasHandlers():
     logging.basicConfig(level=logging.INFO, format='[{asctime}] [{name}] [{levelname}] {msg}', style='{', datefmt='%d-%m-%Y %H:%M:%S')
+
+
+#%%
+class _D3graph(d3network.d3graph):
+    """d3graph with the show/hide tab of the side panels, also after a later D3graph.show()."""
+
+    def write_html(self, json_data, overwrite: bool = True):
+        html = super().write_html(json_data, overwrite=overwrite)
+        with_toggle = add_panel_toggle(html)
+        if with_toggle != html and overwrite and self.config['filepath']:
+            Path(self.config['filepath']).write_text(with_toggle, encoding='utf-8')
+        return with_toggle
 
 
 #%%
@@ -2486,7 +2500,7 @@ class D3Blocks():
         # Remvove quotes from source-target labels
         df = utils.remove_quotes(df)
         # Initialize network graph
-        self.D3graph = d3network.d3graph(collision=collision, charge=charge, link_tension=link_tension, slider=slider, support=support)
+        self.D3graph = _D3graph(collision=collision, charge=charge, link_tension=link_tension, slider=slider, support=support)
         # Convert vector to adjmat
         adjmat = d3network.vec2adjmat(df['source'], df['target'], weight=df['weight'])
         # Create default graph

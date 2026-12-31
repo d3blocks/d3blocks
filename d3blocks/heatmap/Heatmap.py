@@ -13,8 +13,10 @@ import os
 import re
 
 try:
+    from .._shared import shared_file
     from .. utils import set_path, set_labels, write_html_file, pre_processing, update_config, vec2adjmat, scale, normalize, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import shared_file
     from utils import set_path, set_labels, write_html_file, pre_processing, update_config, vec2adjmat, scale, normalize, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -350,6 +352,8 @@ def write_html(json_data, config, logger=None):
     html = html.replace('$COLOR_BACKGROUND_DARK$', bg_dark)
     html = html.replace('$COLOR_BACKGROUND_LIGHT$', bg_light)
     html = html.replace('$LOGO_BASE64$', config['logo_base64'])
+
+    html = html.replace('$PANEL_TOGGLE$', shared_file('panel_toggle.html'))
 
     # Independent top / side panel markers
     if show_top_panel:

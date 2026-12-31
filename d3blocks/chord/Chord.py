@@ -9,11 +9,12 @@ License     : GPL3
 from ismember import ismember
 import colourmap
 import numpy as np
-from jinja2 import Environment, PackageLoader
 
 try:
+    from .._shared import template_env
     from .. utils import set_colors, pre_processing, convert_dataframe_dict, set_path, update_config, set_labels, create_unique_dataframe, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import set_colors, pre_processing, convert_dataframe_dict, set_path, update_config, set_labels, create_unique_dataframe, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 
 # %% Set configuration properties
@@ -318,10 +319,7 @@ def write_html(X, config, logger=None):
         'LOGO_BASE64': config['logo_base64'],
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.chord', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('chord.html.j2')
 

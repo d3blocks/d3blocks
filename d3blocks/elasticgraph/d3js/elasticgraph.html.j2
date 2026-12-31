@@ -377,5 +377,6 @@ window.addEventListener('DOMContentLoaded', function () {
   document.head.appendChild(s);
 })();
 </script>
+{% if showSidePanel == 'true' %}{% include "panel_toggle.html" %}{% endif %}
 </body>
 </html>

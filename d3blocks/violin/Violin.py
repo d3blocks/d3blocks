@@ -10,13 +10,14 @@ Licensed    : GPL3
 import colourmap
 import numpy as np
 import pandas as pd
-from jinja2 import Environment, PackageLoader
 from pathlib import Path
 import os
 import time
 try:
+    from .._shared import template_env
     from .. utils import convert_dataframe_dict, set_path, update_config, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import convert_dataframe_dict, set_path, update_config, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -401,10 +402,7 @@ def write_html(X, config, logger=None):
         'LOGO_BASE64': config['logo_base64'],
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.violin', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('violin.html.j2')
 

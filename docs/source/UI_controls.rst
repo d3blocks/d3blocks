@@ -16,6 +16,11 @@ Show or hide panels
 * ``show_top_panel`` (``bool``, default ``True``) — show or hide the **top bar**
   (search, theme toggle, and other toolbar actions).
 
+Viewers of the chart can also hide the side panels themselves: the small tab at
+the right edge of the panels hides all of them at once, and the tab that stays at
+the left edge of the page brings them back. The panels are shown when the page
+opens. With ``show_side_panel=False`` there are no panels and no tab.
+
 The two flags are independent: you can keep the top bar and hide the side
 panels, or the other way around. Chart interaction in the center of the page
 keeps working when panels are disabled.

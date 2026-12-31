@@ -6,12 +6,13 @@ Mail        : erdogant@gmail.com
 Github      : https://github.com/d3blocks/d3blocks
 License     : GPL3
 """
-from jinja2 import Environment, PackageLoader
 import json
 
 try:
+    from .._shared import template_env
     from .. utils import convert_dataframe_dict, set_path, pre_processing, update_config, set_labels, write_html_file, vec2flare_v2, is_circular, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import convert_dataframe_dict, set_path, pre_processing, update_config, set_labels, write_html_file, vec2flare_v2, is_circular, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -361,10 +362,7 @@ def write_html(X, config, logger=None):
         'LOGO_BASE64': config['logo_base64'],
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.tree', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('tree.html.j2')
 

@@ -12,15 +12,16 @@ import pandas as pd
 import datetime as dt
 import re
 from tqdm import tqdm
-from jinja2 import Environment, PackageLoader
 from pathlib import Path
 import os
 import json
 import random
 import time
 try:
+    from .._shared import template_env
     from .. utils import convert_dataframe_dict, set_path, pre_processing, update_config, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import convert_dataframe_dict, set_path, pre_processing, update_config, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -775,10 +776,7 @@ def write_html(X, config, logger=None):
 
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.movingbubbles', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('movingbubbles.html.j2')
 

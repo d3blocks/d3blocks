@@ -6,7 +6,6 @@ Mail        : erdogant@gmail.com
 Github      : https://github.com/d3blocks/d3blocks
 License     : GPL3
 """
-from jinja2 import Environment, PackageLoader
 import numpy as np
 import colourmap as cm
 import os
@@ -14,8 +13,10 @@ import json
 import difflib
 
 try:
+    from .._shared import template_env
     from .. utils import convert_dataframe_dict, set_path, update_config, write_html_file, convert_to_json_format, include_save_to_svg_script, set_logo, resolve_color_background
 except Exception:
+    from _shared import template_env
     from utils import convert_dataframe_dict, set_path, update_config, write_html_file, convert_to_json_format, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -1032,10 +1033,7 @@ def write_html(json_countries, json_data, config, logger=None):
         'LOGO_BASE64': config['logo_base64'],
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except Exception:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.maps', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('maps.html.j2')
     html = index_template.render(content)

@@ -1,9 +1,11 @@
-"""Code shared by the flowgraph, sequence and erd blocks.
+"""Code shared by the blocks.
 
 * template_env(): a Jinja environment over a block's own d3js/ folder and
-  d3blocks/_shared/d3js/ (walkthrough.js/.css, theme.js and the d3.v7.min.js
+  d3blocks/_shared/d3js/ (walkthrough.js/.css, theme.js, panel_toggle.html and the d3.v7.min.js
   used by sequence and erd), so a template can {% include %} both and the
   output stays self-contained.
+* shared_file(): the text of a file in d3blocks/_shared/d3js/.
+* add_panel_toggle(): puts the show/hide tab of the side panels in a finished page.
 * notebook_iframe(): the Jupyter iframe wrapper.
 * dark_mode_flag(): validates dark_mode (True, False or 'auto').
 * normalize_steps(): validates the captioned walkthrough steps.
@@ -45,6 +47,24 @@ def template_env(package_name, block_file):
             [loader(package_name, block_file), loader(__name__, __file__)]
         )
     )
+
+
+def shared_file(name):
+    """Text of a file in d3blocks/_shared/d3js/."""
+    return (Path(__file__).resolve().parent / "d3js" / name).read_text(encoding="utf-8")
+
+
+def add_panel_toggle(html):
+    """Add the show/hide tab of the side panels to a page that is not made from a d3blocks template.
+
+    The page is returned unchanged when it has no side panels, or has the tab already.
+    """
+    if 'class="stats-panel' not in html or 'id="sidePanelToggle"' in html:
+        return html
+    head, end, tail = html.rpartition("</body>")
+    if not end:
+        return html
+    return head + shared_file("panel_toggle.html") + end + tail
 
 
 def notebook_iframe(html, config, block):
