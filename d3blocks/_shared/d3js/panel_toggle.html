@@ -1,0 +1,64 @@
+<!--
+  Tab at the right edge of the left side panels (.stats-panel): hides all of them and brings them back.
+  Include it as the last element of the page, only when the side panels are shown. The state is the class
+  "panel-collapsed" on the body. A hidden panel has no size, so a chart that measures its panels to keep
+  clear of them gets the space back on the resize event.
+-->
+<style>
+body.panel-collapsed .stats-panel { display: none !important; }
+#sidePanelToggle {
+  position: fixed; z-index: 1001; display: none; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 20px; height: 62px; margin: 0; padding: 0; cursor: pointer;
+  color: var(--text, #888); background: inherit;
+  border: 1px solid var(--panel-border, #8888); border-left: 0; border-radius: 0 8px 8px 0;
+}
+#sidePanelToggle:hover, #sidePanelToggle:focus-visible { border-color: currentColor; }
+#sidePanelToggle svg { width: 14px; height: 14px; }
+body.panel-collapsed #sidePanelToggle svg { transform: rotate(180deg); }
+</style>
+<button id="sidePanelToggle" type="button" aria-expanded="true" aria-label="Hide side panel" title="Hide side panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+<script>
+(function () {
+  'use strict';
+  var tab = document.getElementById('sidePanelToggle');
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.stats-panel'));
+
+  function collapsed() { return document.body.classList.contains('panel-collapsed'); }
+
+  // Panels can be resized, reordered, or not used by the chart (inline display: none).
+  function place() {
+    var used = panels.filter(function (p) {
+      return p.style.display !== 'none' && (collapsed() || p.offsetWidth > 0);
+    });
+    tab.style.display = used.length ? 'flex' : 'none';
+    if (!used.length) return;
+    // The charts keep "top" up to date, also for hidden panels.
+    tab.style.top = Math.min.apply(null, used.map(function (p) {
+      return parseFloat(getComputedStyle(p).top) || 0;
+    })) + 'px';
+    tab.style.left = collapsed() ? '0px' : Math.max.apply(null, used.map(function (p) {
+      return p.getBoundingClientRect().right;
+    })) + 'px';
+  }
+  // After the chart has placed its panels.
+  function placeLater() { requestAnimationFrame(place); }
+
+  tab.addEventListener('click', function () {
+    var hide = document.body.classList.toggle('panel-collapsed');
+    tab.title = hide ? 'Show side panel' : 'Hide side panel';
+    tab.setAttribute('aria-label', tab.title);
+    tab.setAttribute('aria-expanded', String(!hide));
+    window.dispatchEvent(new Event('resize'));
+    place();
+  });
+
+  window.addEventListener('resize', placeLater);
+  window.addEventListener('load', placeLater);
+  if (typeof ResizeObserver !== 'undefined') {
+    var observer = new ResizeObserver(placeLater);
+    panels.concat(Array.prototype.slice.call(document.querySelectorAll('.top-panel')))
+      .forEach(function (el) { observer.observe(el); });
+  }
+  place();
+})();
+</script>

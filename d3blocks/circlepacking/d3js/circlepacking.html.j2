@@ -618,5 +618,6 @@ Forked      : Mike Bostock; http://bl.ocks.org/mbostock/4063582
   requestAnimationFrame(positionSidePanels);
 })();
 </script>
+{% if showSidePanel == 'true' %}{% include "panel_toggle.html" %}{% endif %}
 </body>
 </html>

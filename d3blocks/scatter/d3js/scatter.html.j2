@@ -1346,7 +1346,7 @@ function updateAxes(){svg.select(".axis--x").call(xAxis);svg.select(".axis--y").
 // because #scatter-main is fixed to the left edge of the window).
 var yAxisOffsetX = 10;
 function positionYAxis(sideRight) {
-  yAxisOffsetX = Math.max(10, Math.ceil(sideRight || 0) + 8);
+  yAxisOffsetX = Math.max(10, Math.ceil(sideRight || 0) + {% if showSidePanel == 'true' %}28{% else %}8{% endif %}); // 28: clear of the tab of the side panels
   svg.select(".axis--y").attr("transform", "translate(" + yAxisOffsetX + ",0)");
 }
 
@@ -3270,5 +3270,6 @@ updatePointLabels();
 {{ SAVE_TO_SVG_SCRIPT }}
 
 </script>
+{% if showSidePanel == 'true' %}{% include "panel_toggle.html" %}{% endif %}
 </body>
 </html>
