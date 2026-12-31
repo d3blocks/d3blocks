@@ -10,13 +10,13 @@ import logging
 import os
 from typing import List, Union
 from d3graph import d3graph, json_create, data_checks, make_graph
-from jinja2 import Environment
 from pathlib import Path
-from jinja2 import FileSystemLoader
 try:
     import d3blocks.utils as utils
+    from d3blocks._shared import template_env
 except:
     import utils
+    from _shared import template_env
 
 logger = logging.getLogger(__name__)
 
@@ -417,9 +417,7 @@ class Elasticgraph:
         # Copy logo
         dst_dir = Path(__file__).resolve().parent / 'd3js'
 
-        # Use FileSystemLoader pointed at the elasticgraph/d3js directory to ensure templates and includes (e.g. logo.txt) are found
-        d3js_path = os.path.abspath(os.path.join(cfg['curpath'], 'd3js'))
-        jinja_env = Environment(loader=FileSystemLoader(d3js_path))
+        jinja_env = template_env(__name__, __file__)
         index_template = jinja_env.get_template('elasticgraph.html.j2')
         html = index_template.render(content)
 

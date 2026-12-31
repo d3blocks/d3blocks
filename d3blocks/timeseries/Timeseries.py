@@ -12,12 +12,13 @@ import numpy as np
 import pandas as pd
 import os
 import json
-from jinja2 import Environment
 from pathlib import Path
 
 try:
+    from .._shared import template_env
     from .. utils import convert_dataframe_dict, set_path, update_config, set_labels, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import convert_dataframe_dict, set_path, update_config, set_labels, write_html_file, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -292,10 +293,7 @@ def write_html(X, config, logger=None):
         'LOGO_BASE64': config['logo_base64'],
     }
 
-    # Use FileSystemLoader pointed at the timeseries/d3js directory to ensure templates and includes (e.g. logo.txt) are found
-    from jinja2 import FileSystemLoader
-    d3js_path = os.path.abspath(os.path.join(config['curpath'], 'timeseries', 'd3js'))
-    jinja_env = Environment(loader=FileSystemLoader(d3js_path))
+    jinja_env = template_env(__name__, __file__)
     index_template = jinja_env.get_template('timeseries.html.j2')
     # index_file = Path(config['filepath'])
     # # index_file.write_text(index_template.render(content))

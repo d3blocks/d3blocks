@@ -17,6 +17,12 @@ New blocks
 * Text boxes, tinted areas and ``columns`` for enterprise and capability maps.
 * ``python -m d3blocks.architecture.playground``: a local editor with a live diagram.
 
+Side panels
+===========
+
+* All charts with left side panels have a tab next to them that hides all panels at once, and brings them back.
+  Timeseries and violin use the free space; the other charts are no longer covered.
+
 
 2.3.0 (unreleased)
 ******************

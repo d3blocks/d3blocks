@@ -12,11 +12,12 @@ License     : GPL3
 import numpy as np
 import pandas as pd
 import json
-from jinja2 import Environment, PackageLoader
 
 try:
+    from .._shared import template_env
     from .. utils import set_colors, convert_dataframe_dict, set_path, update_config, write_html_file, jitter_func, include_save_to_svg_script, set_logo, resolve_color_background
 except:
+    from _shared import template_env
     from utils import set_colors, convert_dataframe_dict, set_path, update_config, write_html_file, jitter_func, include_save_to_svg_script, set_logo, resolve_color_background
 
 
@@ -472,10 +473,7 @@ def write_html(X, config, logger=None):
         'showTopPanel': 'true' if show_top_panel else 'false',
     }
 
-    try:
-        jinja_env = Environment(loader=PackageLoader(package_name=__name__, package_path='d3js'))
-    except:
-        jinja_env = Environment(loader=PackageLoader(package_name='d3blocks.scatter', package_path='d3js'))
+    jinja_env = template_env(__name__, __file__)
 
     index_template = jinja_env.get_template('scatter.html.j2')
 
